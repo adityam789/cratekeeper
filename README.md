@@ -1,3 +1,47 @@
 # Cratekeeper
 
-Sorts your Spotify library into playlists. Under construction; see the first pull requests.
+[![ci](https://github.com/adityam789/cratekeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/adityam789/cratekeeper/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Sorts your Spotify library into playlists and keeps them up to date. It runs on your computer.
+
+**Works today**
+
+- Top playlists in bands (1–100, 101–500, 501–1,000 and so on), ranked by your real play counts.
+- Forgotten favourites, and songs you usually skip.
+- Your own rules, in a small [recipe](src/cratekeeper/recipes/default.yaml) file you can share.
+- A preview before every change, and undo after it.
+
+**Planned:** genre and mood playlists, a web app, and playlists from a plain-English request. See the [roadmap](docs/ROADMAP.md).
+
+It has been tested against a simulated Spotify, not yet against a real account.
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/), Spotify Premium and a free Spotify app ID. The [user guide](docs/user-guide.md) covers each step.
+
+```bash
+git clone https://github.com/adityam789/cratekeeper.git && cd cratekeeper
+make setup
+cp .env.example .env              # then paste your client ID into .env
+uv run cratekeeper login
+uv run cratekeeper sync
+uv run cratekeeper preview        # changes nothing
+uv run cratekeeper apply
+```
+
+## What it will and won't touch
+
+- It only writes to playlists it created. Liked Songs and your other playlists are read-only to it.
+- If you edit or delete one of its playlists, it leaves that playlist alone unless you pass `--force`.
+- Your library copy, play history and login stay in `~/.cratekeeper`. `cratekeeper disconnect` deletes them.
+
+## Documentation
+
+- [User guide](docs/user-guide.md)
+- [High-level design](docs/architecture/HLD.md)
+- [Low-level design](docs/architecture/LLD.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Contributing](CONTRIBUTING.md)
+
+Not affiliated with Spotify. For personal, non-commercial use.
