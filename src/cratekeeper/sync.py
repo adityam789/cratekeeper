@@ -19,7 +19,14 @@ def sync(db: sqlite3.Connection, api: Spotify, progress: Progress = lambda *_: N
     me = api.me_id()
     managed = {row["playlist_id"] for row in db.execute("SELECT playlist_id FROM managed")}
     # Skipping our own output stops generated playlists feeding back into the library.
-    mine = [p for p in api.my_playlists() if p["owner"]["id"] == me and p["id"] not in managed]
+    # The description check covers playlists made before a "disconnect" erased our records.
+    mine = [
+        p
+        for p in api.my_playlists()
+        if p["owner"]["id"] == me
+        and p["id"] not in managed
+        and "Cratekeeper" not in (p.get("description") or "")
+    ]
 
     # Registered before any is read, so an interrupted sync is visibly incomplete.
     sources = {LIKED: None, **{f"playlist:{p['id']}": p.get("snapshot_id") for p in mine}}

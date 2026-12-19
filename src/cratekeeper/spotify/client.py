@@ -19,7 +19,7 @@ class SpotifyError(Exception):
 
 
 class QuotaExceeded(SpotifyError):
-    """Spotify's daily-style quota is used up. Retrying now cannot help."""
+    """The account's request quota is used up. Retrying now cannot help."""
 
 
 class Spotify:
