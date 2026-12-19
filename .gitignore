@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+.DS_Store
+# secrets and personal data must never reach GitHub
+.env
+*.db
+*.db-*
+token.json
+Streaming_History*.json
+my_spotify_data*.zip
