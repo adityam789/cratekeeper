@@ -1,0 +1,66 @@
+# User guide
+
+## 1. Create a Spotify app ID
+
+1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and create an app. The account needs Premium.
+2. Set the redirect URI to exactly `http://127.0.0.1:8899/callback` and select **Web API**.
+3. Copy the **Client ID** into `.env`. You don't need the client secret, so don't copy it anywhere.
+
+## 2. Request your play history
+
+On Spotify's [privacy page](https://www.spotify.com/account/privacy/), request **Extended streaming history**. It can take weeks to arrive. Until then, rankings use Spotify's own list of your top songs, which covers about a year.
+
+When the zip arrives:
+
+```bash
+uv run cratekeeper import-history ~/Downloads/my_spotify_data.zip
+```
+
+Importing the same file twice is safe.
+
+## 3. Commands
+
+| Command | What it does |
+|---|---|
+| `login` | Connects your account in the browser |
+| `sync` | Reads Liked Songs and playlists you made |
+| `import-history PATH` | Adds plays from Spotify's export |
+| `status` | Shows what is stored and the next step |
+| `preview` | Shows what would change, and changes nothing |
+| `apply` | Shows the same preview, asks, then writes |
+| `undo` | Reverses the latest apply. Run it again to go back further, up to 30 days |
+| `disconnect` | Deletes everything stored on this computer |
+
+Run each one as `uv run cratekeeper <command>`.
+
+## 4. Write your own recipe
+
+Copy [`default.yaml`](../src/cratekeeper/recipes/default.yaml), edit it, then run `preview --recipe my.yaml`.
+
+```yaml
+version: 1
+name: Mine
+playlists:
+  - kind: filter
+    key: old-gold          # permanent ID: renaming "name" later is safe, changing "key" is not
+    name: "Old gold"
+    where:                 # a song must meet every line
+      - {field: release_year, op: "<", value: 1990}
+      - {field: plays, op: ">=", value: 10}
+    sort: -plays           # the minus sign means highest first
+    limit: 100
+```
+
+Fields: `plays`, `starts`, `skip_rate` (0 to 1), `days_since_played`, `days_since_added`, `release_year`, `minutes`, `top_rank`. The first four need your play history. A play counts after 30 seconds.
+
+Changing `name` does not yet rename a playlist that already exists on Spotify.
+
+## 5. Playlist folders
+
+The app has no way to create Spotify folders. Playlist names share a prefix such as `Top ·`, so you can select them together in the desktop app and drag them into a folder once.
+
+## 6. Problems
+
+- **"The account's request quota is used up":** Spotify limits requests and does not publish the limit. Progress is saved, so run `sync` again after the time shown.
+- **"The library copy is missing or incomplete":** run `sync`. Spotify data older than 30 days is deleted, as its terms don't allow keeping it indefinitely.
+- **A playlist shows "you edited it":** its songs differ from what the app last wrote. Use `--force` to rebuild it and lose those edits.

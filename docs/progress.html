@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cratekeeper progress</title>
+<meta name="claude:search" content="Project page for Cratekeeper, an app that sorts a Spotify library into playlists. Shows build progress, an interactive example of which playlists a song lands in, the high-level and low-level design as diagrams, and a tour of the code. Blue and yellow, styled like record crates. Also known as: status page, architecture overview, HLD, LLD.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1640);--ink:light-dark(#101a4a,#f3f5ff);--soft:light-dark(#e6ebff,#17245e);--blue:#2340d9;--sun:#ffd22e;--line:light-dark(#101a4a,#aab8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.n{font-family:"Familjen Grotesk",system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(26px,4vw,36px);margin-bottom:12px}h3{font-size:19px}
+p{margin:8px 0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}.in{max-width:1160px;margin:auto}
+.hero{background:var(--blue);color:#fff;padding-bottom:0}.hero .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px 48px;align-items:end}
+.hero .t{padding-bottom:clamp(28px,5vw,64px)}.hero svg{display:block;width:100%;height:auto}
+.need{background:var(--sun);color:#101a4a}.need ol{margin:0;padding-left:22px;max-width:70ch}.need li{margin:8px 0}
+.soft{background:var(--soft)}
+.steps{list-style:none;margin:20px 0 0;padding:0}.steps li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 20px;padding:14px 0;border-top:1px solid var(--line)}
+.tag{justify-self:start;align-self:start;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600;border:1px solid var(--line)}
+.done .tag{background:var(--blue);color:#fff;border-color:var(--blue)}.now .tag{background:var(--sun);color:#101a4a;border-color:var(--sun)}
+.pick{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+button{font-size:16px;font-weight:700;min-height:44px;padding:8px 18px;border-radius:8px;border:2px solid var(--line);background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#101a4a}button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
+.demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 48px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start}.n{font-size:34px;font-weight:700;display:block}
+.lands{list-style:none;margin:0;padding:0}.lands li{padding:10px 14px;margin-bottom:8px;border-radius:8px;border:1px solid var(--line);opacity:.5}
+.lands .on{opacity:1;background:var(--blue);border-color:var(--blue);color:#fff}.lands b{display:block}
+.scroll{overflow-x:auto}figure{margin:20px 0 0}figure svg{display:block;width:100%;min-width:740px;height:auto}figcaption{font-size:15px;margin-top:10px;max-width:70ch}
+.tour{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:22px 40px;margin-top:20px}.tour p{margin:4px 0 0;font-size:15px}
+</style></head><body>
+<header class="band hero"><div class="in"><div class="t">
+<h1>Cratekeeper can sort a library by plays. Next it needs your account.</h1>
+<p>Steps 1 to 3 of 7 are built and merged. They pass 47 tests against a simulated Spotify, but haven't run on a real account yet.</p>
+<p><a href="https://github.com/adityam789/cratekeeper">Code on GitHub</a> · Updated 18 December 2026</p></div>
+<svg viewBox="0 0 520 330" role="img" aria-label="A record crate with dividers: the Top and Rediscover dividers are filled, Genre and Mood are outlines still to come">
+<g font-family="Familjen Grotesk,system-ui,sans-serif" font-weight="700" font-size="19">
+<g fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"><path d="M70 330V42h150l14 24h216v264z"/><path d="M62 330V92h14l0 0h160l14 24h208v214z" fill="#2340d9"/></g>
+<text x="86" y="62" fill="#fff">Mood, step 4</text><text x="86" y="112" fill="#fff">Genre, step 4</text>
+<path d="M54 330V142h180l14 24h218v164z" fill="#8fa2ff"/><text x="72" y="166" fill="#101a4a">Usually skipped</text>
+<path d="M46 330V190h200l14 24h214v116z" fill="#fff"/><text x="64" y="214" fill="#101a4a">Forgotten favourites</text>
+<path d="M38 330V238h150l14 24h280v68z" fill="#ffd22e"/><text x="56" y="262" fill="#101a4a">Top 1–100</text></g>
+<path d="M20 282h480v48H20z" fill="#101a4a"/><path d="M20 282h480v7H20z" fill="#3b4a9c"/><rect x="215" y="300" width="90" height="16" rx="8" fill="#2340d9"/></svg>
+</div></header>
+
+<section class="band need"><div class="in"><h2>Three things only you can do</h2><ol>
+<li><b>Request "Extended streaming history"</b> on <a href="https://www.spotify.com/account/privacy/">Spotify's privacy page</a>. It can take weeks, and full Top playlists depend on it.</li>
+<li><b>Create a Spotify app</b> in the <a href="https://developer.spotify.com/dashboard">developer dashboard</a> with redirect URI <code>http://127.0.0.1:8899/callback</code>. Put its client ID in <code>.env</code>.</li>
+<li><b>Get a free <a href="https://www.last.fm/api/account/create">Last.fm API key</a></b> for genre tags in step 4.</li></ol></div></section>
+
+<section class="band"><div class="in"><h2>Progress</h2><ul class="steps">
+<li class="done"><span class="tag">Merged</span><div><h3>1. Foundation</h3><p>Package, storage, tests, automatic checks.</p></div></li>
+<li class="done"><span class="tag">Merged</span><div><h3>2. Login and sync</h3><p>Reads Liked Songs and your own playlists. Picks up where it stopped if Spotify cuts it off.</p></div></li>
+<li class="done"><span class="tag">Merged</span><div><h3>3. Top playlists</h3><p>History import, shareable recipes, preview, apply and undo.</p></div></li>
+<li class="now"><span class="tag">Needs you</span><div><h3>Try steps 1 to 3 on your account</h3><p>Finds whatever the simulation missed, before more is built on top.</p></div></li>
+<li><span class="tag">Next</span><div><h3>4. Genre and mood</h3><p>Tags from MusicBrainz, Last.fm and ReccoBeats, with about 100 songs for you to check.</p></div></li>
+<li><span class="tag">Later</span><div><h3>5. Web app and plain-English requests</h3><p>Uses the local model you already have.</p></div></li>
+<li><span class="tag">Later</span><div><h3>6. Local audio model</h3><p>Optional, for songs no open database knows.</p></div></li>
+<li><span class="tag">Phase 2</span><div><h3>7. Your website</h3><p>Other people sort their own libraries.</p></div></li></ul></div></section>
+
+<section class="band soft"><div class="in"><h2>Where does a song go?</h2><p>Pick an example song to see which playlists the default recipe puts it in. A song can land in several.</p>
+<div class="pick" id="pick"></div><div class="demo"><div class="facts" id="facts" aria-live="polite"></div><ul class="lands" id="lands"></ul></div>
+<p><small>The songs are made up. The rules are the real ones.</small></p></div></section>
+
+<section class="band"><div class="in"><h2>High-level design</h2><p>Data moves one way: read, decide, compare, write. Nothing reaches Spotify until you confirm the preview.</p>
+<figure><div class="scroll"><svg viewBox="0 0 1000 300" role="img" aria-label="Spotify library and history export flow into SQLite, then recipe, planner, your confirmation, and the executor, which writes back to Spotify">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0l8 4-8 4z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="10" y="30" width="140" height="56" rx="6"/><rect x="10" y="200" width="140" height="56" rx="6"/><rect x="230" y="115" width="130" height="56" rx="6"/><rect x="440" y="115" width="130" height="56" rx="6"/><rect x="440" y="225" width="130" height="50" rx="6"/><rect x="650" y="115" width="130" height="56" rx="6"/>
+<g marker-end="url(#a)"><path d="M150 70L228 125"/><path d="M150 218L228 162"/><path d="M360 143H438"/><path d="M505 225V173"/><path d="M570 143H648"/><path d="M780 143H858"/><path d="M150 48H715V113"/><path d="M925 115V16H80V28"/></g></g>
+<rect x="860" y="115" width="130" height="56" rx="6" fill="#ffd22e"/>
+<g font-size="14" font-weight="600" text-anchor="middle" fill="currentColor"><text x="80" y="63">Spotify</text><text x="80" y="233">History export</text><text x="295" y="148">SQLite</text><text x="505" y="148">Recipe rules</text><text x="505" y="255">Recipe file</text><text x="715" y="148">Planner</text><text x="925" y="148" fill="#101a4a">Executor</text></g>
+<g font-size="12.5" fill="currentColor"><text x="196" y="92">sync</text><text x="196" y="206">import</text><text x="376" y="134">songs</text><text x="578" y="134">wanted</text><text x="788" y="134">you say yes</text><text x="440" y="66">playlists as they are now</text><text x="440" y="11">writes, only to playlists it created</text></g></svg></div>
+<figcaption>The executor is the only part that changes your account, so every safety rule sits in one place.</figcaption></figure></div></section>
+
+<section class="band soft"><div class="in"><h2>Low-level design: one safe write</h2><p>Each playlist change follows the same four steps, so a crash at any point can be spotted.</p>
+<figure><div class="scroll"><svg viewBox="0 0 1000 190" role="img" aria-label="Journal the old songs, create the playlist if needed, remember the new list, then write songs in batches. If writing stops, undo restores the old songs.">
+<g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="10" y="20" width="200" height="66" rx="6"/><rect x="270" y="20" width="200" height="66" rx="6"/><rect x="530" y="20" width="200" height="66" rx="6"/><rect x="790" y="20" width="200" height="66" rx="6"/><g marker-end="url(#a)"><path d="M210 53H268"/><path d="M470 53H528"/><path d="M730 53H788"/></g><path d="M890 86V150H112V90" stroke-dasharray="6 5" marker-end="url(#a)"/></g>
+<g font-size="14" font-weight="600" text-anchor="middle" fill="currentColor"><text x="110" y="49">Journal the old songs</text><text x="370" y="49">Create if needed</text><text x="630" y="49">Note the new list</text><text x="890" y="49">Write 100 at a time</text></g>
+<g font-size="12.5" text-anchor="middle" fill="currentColor"><text x="110" y="70">marked pending</text><text x="370" y="70">save its ID</text><text x="630" y="70">to notice your edits</text><text x="890" y="70">marked done</text><text x="500" y="172">undo puts the old songs back, even if writing stopped half way</text></g></svg></div>
+<figcaption>If you edit a playlist the app made, the next preview says so and leaves it alone. Full details are in the <a href="https://github.com/adityam789/cratekeeper/blob/main/docs/architecture/LLD.md">LLD on GitHub</a>.</figcaption></figure></div></section>
+
+<section class="band"><div class="in"><h2>Code tour, in reading order</h2><div class="tour" id="tour"></div></div></section>
+
+<script>{
+const $=i=>document.getElementById(i),R='https://github.com/adityam789/cratekeeper/blob/main/src/cratekeeper/';
+const songs=[['Daily favourite',{rank:12,plays:214,days:2,starts:220,skip:.02}],['Old obsession',{rank:340,plays:61,days:410,starts:66,skip:.05}],['Never finished',{rank:4210,plays:2,days:95,starts:14,skip:.86}],['Saved, never played',{rank:null,plays:0,days:null,starts:0,skip:null}]];
+const bands=[100,500,1000,2500,5000,10000],f=n=>n.toLocaleString('en');
+const show=k=>{const s=songs[k][1],i=bands.findIndex(b=>s.rank&&s.rank<=b);
+$('pick').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===k));
+$('facts').innerHTML=[[s.plays,'plays'],[s.rank?'#'+f(s.rank):'None','rank'],[s.days??'–','days since played'],[s.starts,'times started'],[s.skip==null?'–':Math.round(s.skip*100)+'%','skipped']].map(([n,l])=>`<div><span class="n">${n}</span>${l}</div>`).join('');
+$('lands').innerHTML=[[i>=0,i>=0?`Top ${f((bands[i-1]||0)+1)}–${f(bands[i])}`:'Top','Ranked by plays of 30 seconds or more'],[s.plays>=15&&s.days>=180,'Forgotten favourites','15 or more plays, none in the last 180 days'],[s.starts>=5&&s.skip>=.6,'Usually skipped','Started 5 or more times, skipped at least 60%']].map(([on,n,w])=>`<li class="${on?'on':''}"><b>${n}${on?'':' (no)'}</b>${w}</li>`).join('')};
+$('pick').innerHTML=songs.map(s=>`<button>${s[0]}</button>`).join('');
+$('pick').querySelectorAll('button').forEach((b,k)=>b.addEventListener('click',()=>show(k)));show(1);
+$('tour').innerHTML=[['cli.py','Start here. Each command is a short function that calls the modules below.'],['sync.py','Copies your library page by page and remembers its place.'],['songs.py','Decides that a remaster is the same song and a live version is not.'],['history.py','Reads the export Spotify sends you. Importing twice is harmless.'],['library.py','Turns tracks and plays into one row per song, with a rank.'],['recipe.py','Checks a recipe file and picks the songs for each playlist.'],['planner.py','Compares what you want with what is on Spotify. Never writes.'],['executor.py','Makes the changes, keeps the journal, runs undo.'],['spotify/client.py','Talks to Spotify and tells "slow down" apart from "quota used up".'],['spotify/auth.py','Logs you in without a client secret.'],['db.py','The tables, and the 30-day expiry of Spotify data.']].map(([n,d])=>`<div><h3><a href="${R+n}">${n}</a></h3><p>${d}</p></div>`).join('');
+}</script></body></html>
