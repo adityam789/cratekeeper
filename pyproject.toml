@@ -1,0 +1,28 @@
+[project]
+name = "cratekeeper"
+version = "0.1.0"
+description = "Local-first sorter that keeps your Spotify playlists organised"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["httpx>=0.27", "pydantic>=2.8", "pyyaml>=6", "rich>=13", "typer>=0.12"]
+
+[project.scripts]
+cratekeeper = "cratekeeper.cli:app"
+
+[dependency-groups]
+dev = ["mypy>=1.11", "pytest>=8", "ruff>=0.6", "types-pyyaml>=6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+[tool.mypy]
+disallow_untyped_defs = true
+files = ["src"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
