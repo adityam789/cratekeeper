@@ -85,6 +85,7 @@ def expire(db: sqlite3.Connection, now: float) -> None:
     db.execute("BEGIN")
     stale = db.execute("DELETE FROM tracks WHERE fetched_at < ?", (cutoff,)).rowcount
     db.execute("DELETE FROM top_songs WHERE fetched_at < ?", (cutoff,))
+    db.execute("DELETE FROM journal WHERE at < ?", (cutoff,))
     if stale:
         # The library is now incomplete, so every source must be read again.
         db.execute("DELETE FROM sync_state")

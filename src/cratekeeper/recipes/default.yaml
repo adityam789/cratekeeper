@@ -1,0 +1,26 @@
+# A recipe lists the playlists to keep up to date. Copy this file, change it and
+# pass it with --recipe. It holds no personal data, so it is safe to share.
+version: 1
+name: Default
+playlists:
+  - kind: top
+    key: top
+    bands: [100, 500, 1000, 2500, 5000, 10000]
+
+  - kind: filter
+    key: forgotten
+    name: "Rediscover · Forgotten favourites"
+    where:
+      - {field: plays, op: ">=", value: 15}
+      - {field: days_since_played, op: ">=", value: 180}
+    sort: -plays
+    limit: 200
+
+  - kind: filter
+    key: skipped
+    name: "Clean up · Usually skipped"
+    where:
+      - {field: starts, op: ">=", value: 5}
+      - {field: skip_rate, op: ">=", value: 0.6}
+    sort: -skip_rate
+    limit: 200

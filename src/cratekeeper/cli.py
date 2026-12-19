@@ -3,24 +3,39 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 import httpx
 import typer
 from rich.console import Console
+from rich.table import Table
 
-from . import config, db, sync
+from . import config, db, executor, history, library, planner, recipe, sync
 from .spotify import auth
 from .spotify.client import Spotify, SpotifyError
 
 app = typer.Typer(no_args_is_help=True, help="Keeps your Spotify playlists organised.")
 console = Console()
+RecipeOption = typer.Option(recipe.DEFAULT, "--recipe", help="Recipe file to use.")
+ForceOption = typer.Option(False, "--force", help="Also rebuild playlists you edited or deleted.")
+
+
+class NotReady(Exception):
+    """A command was run before the ones it depends on."""
 
 
 @contextmanager
 def friendly_errors() -> Iterator[None]:
     try:
         yield
-    except (config.ConfigError, auth.AuthError, SpotifyError) as error:
+    except (
+        config.ConfigError,
+        auth.AuthError,
+        SpotifyError,
+        history.HistoryError,
+        recipe.RecipeError,
+        NotReady,
+    ) as error:
         console.print(f"[red]{type(error).__name__}:[/] {error}", highlight=False)
         raise typer.Exit(1) from error
 
@@ -62,6 +77,80 @@ def sync_command() -> None:
         )
         total = conn.execute("SELECT count(*) FROM tracks").fetchone()[0]
     console.print(f"Library is up to date: {total} tracks.")
+
+
+@app.command(name="import-history")
+def import_history(path: Path) -> None:
+    """Import Spotify's "Extended streaming history" export (zip, folder or file)."""
+    with friendly_errors():
+        added = history.import_history(open_db(), path)
+    console.print(f"Imported {added} new plays.")
+
+
+@app.command()
+def status() -> None:
+    """Show what is stored and what to do next."""
+    conn = open_db()
+    songs = library.load_songs(conn)
+    plays = conn.execute("SELECT count(*) FROM plays").fetchone()[0]
+    managed = conn.execute("SELECT count(*) FROM managed").fetchone()[0]
+    console.print(f"Songs in library: {len(songs)}\nPlays imported: {plays}")
+    console.print(f"Songs with a rank: {sum(1 for s in songs if s.top_rank)}")
+    console.print(f"Playlists kept up to date: {managed}")
+    if not sync.is_complete(conn):
+        console.print("Next: cratekeeper sync")
+    elif not plays:
+        console.print("Next: cratekeeper import-history <export>, for rankings from real plays")
+
+
+def _plan(conn: sqlite3.Connection, api: Spotify, path: Path, force: bool) -> list[planner.Change]:
+    # A partial library would shrink playlists, so refuse rather than guess.
+    if not sync.is_complete(conn):
+        raise NotReady("The library copy is missing or incomplete. Run: cratekeeper sync")
+    songs = library.load_songs(conn)
+    wanted = recipe.build(recipe.load(path), songs, library.has_history(conn))
+    changes = planner.plan(conn, api, wanted, force)
+    table = Table("Playlist", "Action", "Songs", "Added", "Removed")
+    for c in changes:
+        table.add_row(c.wanted.name, c.action, str(len(c.uris)), f"+{c.added}", f"-{c.removed}")
+    console.print(table)
+    if not library.has_history(conn):
+        console.print("No play history yet, so ranks come from Spotify's own short top list.")
+    return changes
+
+
+@app.command()
+def preview(path: Path = RecipeOption, force: bool = ForceOption) -> None:
+    """Show what would change on Spotify, without changing it."""
+    with friendly_errors():
+        _plan(open_db(), make_api(), path, force)
+
+
+@app.command()
+def apply(
+    path: Path = RecipeOption,
+    force: bool = ForceOption,
+    yes: bool = typer.Option(False, "--yes", help="Do not ask first."),
+) -> None:
+    """Preview, ask, then update the playlists on Spotify."""
+    with friendly_errors():
+        conn, api = open_db(), make_api()
+        changes = _plan(conn, api, path, force)
+        if not any(c.action in (planner.Action.CREATE, planner.Action.REPLACE) for c in changes):
+            console.print("Nothing to do.")
+            return
+        if not yes:
+            typer.confirm("Make these changes on Spotify?", abort=True)
+        count = executor.apply(conn, api, changes, console.print)
+    console.print(f"Updated {count} playlists. To reverse this: cratekeeper undo")
+
+
+@app.command()
+def undo() -> None:
+    """Reverse the latest apply."""
+    with friendly_errors():
+        count = executor.undo(open_db(), make_api(), console.print)
+    console.print(f"Reversed {count} changes." if count else "Nothing to undo.")
 
 
 @app.command()
