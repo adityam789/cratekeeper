@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from fake_spotify import track
@@ -37,7 +38,7 @@ def test_whole_journey(run, spotify, tmp_path):
     result = run("apply", "--yes")
     assert "Updated 2 playlists" in result.output, result.output
     sizes = {p["name"]: len(p["items"]) for p in spotify.playlists.values()}
-    assert sizes == {"Top · 00001–00100": 100, "Top · 00101–00500": 30}
+    assert sizes == {"Top · 001–100": 100, "Top · 101–500": 30}
     assert spotify.uris("new0")[0] == "spotify:track:t130"
 
     assert "Reversed 2" in run("undo").output
@@ -49,3 +50,9 @@ def test_disconnect_deletes_everything(run, tmp_path):
     assert (tmp_path / "home" / "library.db").exists()
     run("disconnect", "--yes")
     assert list((tmp_path / "home").iterdir()) == []
+
+
+def test_env_example_holds_no_values():
+    text = (Path(__file__).parents[1] / ".env.example").read_text()
+    settings = [line for line in text.splitlines() if line and not line.startswith("#")]
+    assert settings == ["SPOTIFY_CLIENT_ID="]

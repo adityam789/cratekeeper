@@ -115,7 +115,9 @@ def _plan(conn: sqlite3.Connection, api: Spotify, path: Path, force: bool) -> li
         table.add_row(c.wanted.name, c.action, str(len(c.uris)), f"+{c.added}", f"-{c.removed}")
     console.print(table)
     if not library.has_history(conn):
-        console.print("No play history yet, so ranks come from Spotify's own short top list.")
+        console.print(
+            "No play history yet, so ranks come from Spotify's own top songs (about a year)."
+        )
     return changes
 
 

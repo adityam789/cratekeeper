@@ -28,7 +28,7 @@ The flow is one-way: read, decide, compare, then write. Only the executor writes
 
 ## Limits set by Spotify (checked December 2026)
 
-- Energy, mood and popularity aren't available, so genre and mood need open data: MusicBrainz, Last.fm and ReccoBeats.
+- Energy, mood and popularity aren't available, so genre and mood need open data: MusicBrainz, ListenBrainz and ReccoBeats.
 - The [developer policy](https://developer.spotify.com/policy) bans feeding Spotify content to AI models. Planned AI features will use only the user's words and open data.
 - The same policy restricts analysing Spotify content, and the terms ban indefinite storage. The app is for personal use, deletes data a sync hasn't refreshed for 30 days, and offers a full wipe. This reduces the risk but does not remove it.
 - Request quotas are unpublished, so sync saves its place after each page.
