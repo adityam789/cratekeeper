@@ -125,7 +125,9 @@ def build(recipe: Recipe, songs: list[Song], has_history: bool) -> list[Wanted]:
 
 def _bands(item: Top, songs: list[Song]) -> list[Wanted]:
     ranked = sorted((s for s in songs if s.top_rank), key=lambda s: s.top_rank or 0)
-    width = len(str(item.bands[-1]))  # zero padding keeps Spotify's A-Z order correct
+    # Zero padding keeps Spotify's A-Z order correct, sized to the last band in use.
+    last = next((b for b in item.bands if b >= len(ranked)), item.bands[-1])
+    width = len(str(last))
     edges = [0, *item.bands]
     return [
         Wanted(
