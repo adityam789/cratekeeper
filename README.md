@@ -14,7 +14,7 @@ Sorts your Spotify library into playlists and keeps them up to date. It runs on 
 
 **Planned:** genre and mood playlists, a web app, and playlists from a plain-English request. See the [roadmap](docs/ROADMAP.md).
 
-Login, sync and preview have run on a real account. Writing playlists has only been tested against a simulated Spotify so far.
+Login, sync and preview have run on a real account. The first real apply created four Top playlists. Undo has only been tested against a simulated Spotify.
 
 ## Quick start
 
