@@ -26,7 +26,7 @@ Importing the same file twice is safe.
 | `sync` | Reads Liked Songs and playlists you made |
 | `import-history PATH` | Adds plays from Spotify's export |
 | `enrich [--wikipedia]` | Fetches genres and moods from free public sources. Resumes if stopped |
-| `review` | Writes 100 songs to check by hand; `review --score` scores your answers |
+| `review` | Writes 100 songs to check by hand; `--filled` picks songs whose genre or mood was guessed; `--score` scores your answers |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |
 | `apply` | Shows the same preview, asks, then writes |
@@ -76,9 +76,12 @@ Changing `name` does not yet rename a playlist that already exists on Spotify.
 | [MusicBrainz](https://musicbrainz.org) | The recording and its genre tags | ISRC codes |
 | [ListenBrainz](https://listenbrainz.org) | Album and artist genre tags | MusicBrainz IDs |
 | [ReccoBeats](https://reccobeats.com) | Energy, mood, tempo | Spotify track IDs |
+| [Deezer](https://developers.deezer.com/api) | Album genres, including Bollywood | ISRC codes |
 | [Wikipedia](https://en.wikipedia.org), with `--wikipedia` | Genres from song or artist pages, for songs nothing else tagged | Song and artist names |
 
 Only names in MusicBrainz's genre list count, so junk tags are dropped. No AI model is used here.
+
+When nothing tags a song, it borrows genres from your other songs by the same artist, then takes the genre it sounds closest to. A song tagged only "pop" or "rock" gets a specific genre of the same family the same way. A song with no audio data gets the average mood of songs in its genre. `review --filled` samples only these guesses.
 
 ## 6. Playlist folders
 

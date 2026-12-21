@@ -41,10 +41,21 @@ Each tag adds `level weight × log2(1 + votes)` to its genre:
 | Level | Weight |
 |---|---|
 | Song (MusicBrainz, Wikipedia song page) | 1.0 |
-| Album | 0.7 |
+| Album (ListenBrainz, Deezer) | 0.7 |
 | Artist (ListenBrainz, Wikipedia artist page) | 0.4 |
 
-A song keeps up to three genres that score at least half its best one. Tags not in MusicBrainz's genre list are dropped.
+A song keeps up to three genres that score at least half its best one. Broad names ("pop", "rock") are dropped when a specific genre is kept. A Desi, Latin or Afro genre is kept on top if it scores a quarter of the best, because those say where music is from, not its style. Tags not in MusicBrainz's genre list are dropped.
+
+Gaps are filled in this order. Each step records its source, so `review --filled` can sample it:
+
+1. **Same artist:** an untagged song takes the genres the artist's other songs use most.
+2. **Sound:** a song with audio features takes the genre whose average features are nearest.
+3. **Estimated mood:** a song with genres but no features takes the average features of its first genre, or else of its broad family.
+4. **Refine:** a song with only broad genres gets a specific genre of the same family, from the same artist or else from sound.
+
+## Moods
+
+The `moods` recipe kind lists conditions per mood. A song joins every mood it meets. If it meets none, it joins the mood it misses by least: the sum of shortfalls, with tempo counted per 60 BPM.
 
 When a song has only artist tags, each candidate genre is multiplied by `exp(-2 × distance)`. The distance is from the song's mood features to the average of songs confidently tagged with that genre, using genres with at least five such songs.
 

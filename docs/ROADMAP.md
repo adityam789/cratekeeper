@@ -6,7 +6,9 @@
 - [x] **Read a real library:** login, sync and preview work on a 1,398-song library
 - [x] **Write to a real account:** four Top playlists created; a second preview showed no changes
 - [x] **4. Genre and mood:** on a 1,398-song library, 90% got genres and 82% got mood data
-- [ ] **Hand check:** score 100 songs, tune the rules, then create the playlists
+- [x] **Hand check, round 1:** genres from song tags 94% right; labelled moods 90% right; empty values were the failures
+- [x] **Fill every song:** 98.9% have a genre and 98.8% a mood, from Deezer, the same artist, or sound
+- [ ] **Hand check, round 2:** 100 guessed songs, then create the playlists
 - [ ] **5. Web app and requests:** browse and preview in a browser, plain-English requests through a local model, more playlist ideas
 - [ ] **6. Local audio model:** optional, for songs with no open data, if the preview clips' terms allow it
 - [ ] **7. Website (phase 2):** visitors sort their own library. Spotify limits small apps to a few users, so each visitor would bring their own app ID, or the project would need Spotify's Business tier

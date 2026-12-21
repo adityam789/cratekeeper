@@ -14,6 +14,7 @@ INTERVAL = {
     "api.listenbrainz.org": 0.5,
     "api.reccobeats.com": 0.5,
     "en.wikipedia.org": 0.2,
+    "api.deezer.com": 0.15,
 }
 RETRIES = 6
 

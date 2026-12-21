@@ -117,6 +117,9 @@ def enrich(
 @app.command(name="review")
 def review_command(
     score: bool = typer.Option(False, "--score", help="Score your filled-in answers."),
+    filled: bool = typer.Option(
+        False, "--filled", help="Only songs whose genre or mood was filled in by a guess."
+    ),
     path: Path = RecipeOption,
 ) -> None:
     """Write 100 songs to check by hand, or score your answers with --score."""
@@ -131,7 +134,12 @@ def review_command(
         conn = open_db()
         songs = library.load_songs(conn)
         wanted = recipe.build(recipe.load(path), songs, library.has_history(conn))
-        count = review.write(file, songs, wanted)
+        guessed = {
+            s.key
+            for s in songs
+            if s.genre_source in ("same artist", "sound") or s.mood_estimated or s.genre_refined
+        }
+        count = review.write(file, songs, wanted, only=guessed if filled else None)
     console.print(
         f"Wrote {count} songs to {file}\nFill in the two y/n columns, save as CSV, "
         "then run: cratekeeper review --score"
