@@ -66,6 +66,34 @@ MIGRATIONS = [
         status TEXT NOT NULL         -- 'pending', 'done' or 'undone'
     );
     """,
+    """
+    -- Open data, keyed by ISRC. Not Spotify content, so it does not expire with it.
+    CREATE TABLE lookups (
+        isrc TEXT NOT NULL,
+        source TEXT NOT NULL,        -- 'musicbrainz', 'listenbrainz', 'reccobeats', 'wikipedia'
+        at REAL NOT NULL,
+        found INTEGER NOT NULL,
+        PRIMARY KEY (isrc, source)
+    );
+    CREATE TABLE recordings (
+        isrc TEXT NOT NULL,
+        mbid TEXT NOT NULL,
+        artist_mbid TEXT,
+        PRIMARY KEY (isrc, mbid)
+    );
+    CREATE TABLE genre_tags (
+        isrc TEXT NOT NULL,
+        genre TEXT NOT NULL,         -- MusicBrainz genre name
+        level TEXT NOT NULL,         -- recording, release_group, artist, wiki_song, wiki_artist
+        votes INTEGER NOT NULL,
+        PRIMARY KEY (isrc, genre, level)
+    );
+    CREATE TABLE features (
+        isrc TEXT PRIMARY KEY,
+        energy REAL, valence REAL, danceability REAL, acousticness REAL,
+        instrumentalness REAL, speechiness REAL, tempo REAL, loudness REAL
+    );
+    """,
 ]
 
 

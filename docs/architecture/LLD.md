@@ -13,6 +13,12 @@
 | `recipe.py` | Validates recipes and picks songs |
 | `planner.py` | Compares wanted playlists with Spotify |
 | `executor.py` | Writes, journal, undo |
+| `enrich/http.py` | One request at a time per site, with retries |
+| `enrich/sources.py` | MusicBrainz, ListenBrainz, ReccoBeats and Wikipedia calls |
+| `enrich/pipeline.py` | Looks each song up once per source, resumable |
+| `enrich/vocab.py` | Genre list, broad families, display names |
+| `tags.py` | Picks each song's genres from the stored tags |
+| `review.py` | Hand-check sample and scoring |
 | `cli.py` | Commands |
 
 ## Sync
@@ -27,6 +33,26 @@ Each source (Liked Songs or one playlist) has a `sync_state` row with the next o
 ## Same song
 
 `song_key` is the artist and title, lowercased, without punctuation, remaster labels or featured artists. "Live", "Remix" and "Acoustic" stay, because they are different recordings. History rows match by track ID first, then by `song_key`.
+
+## Genres
+
+Each tag adds `level weight × log2(1 + votes)` to its genre:
+
+| Level | Weight |
+|---|---|
+| Song (MusicBrainz, Wikipedia song page) | 1.0 |
+| Album | 0.7 |
+| Artist (ListenBrainz, Wikipedia artist page) | 0.4 |
+
+A song keeps up to three genres that score at least half its best one. Tags not in MusicBrainz's genre list are dropped.
+
+When a song has only artist tags, each candidate genre is multiplied by `exp(-2 × distance)`. The distance is from the song's mood features to the average of songs confidently tagged with that genre, using genres with at least five such songs.
+
+Broad families come from ordered patterns in `vocab.py`, where the first match wins: "pop rap" is Hip-Hop and "bass house" is House. Style playlists skip genres as broad as a family, such as "pop".
+
+Lookups are recorded in `lookups`. Misses are retried after 30 days and hits refreshed after 180. Wikipedia is asked only about songs no database tagged.
+
+**Known limit:** a genre that falls below `min_songs` keeps its old playlist, which is no longer updated.
 
 ## Ranking
 

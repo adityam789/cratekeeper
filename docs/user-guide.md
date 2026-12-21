@@ -25,6 +25,8 @@ Importing the same file twice is safe.
 | `login` | Connects your account in the browser |
 | `sync` | Reads Liked Songs and playlists you made |
 | `import-history PATH` | Adds plays from Spotify's export |
+| `enrich [--wikipedia]` | Fetches genres and moods from free public sources. Resumes if stopped |
+| `review` | Writes 100 songs to check by hand; `review --score` scores your answers |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |
 | `apply` | Shows the same preview, asks, then writes |
@@ -51,15 +53,38 @@ playlists:
     limit: 100
 ```
 
-Fields: `plays`, `starts`, `skip_rate` (0 to 1), `days_since_played`, `days_since_added`, `release_year`, `minutes`, `top_rank`. The first four need your play history. A play counts after 30 seconds.
+Genre and mood conditions:
+
+```yaml
+    where:
+      - {field: family, has: "House"}      # broad genre; use `genre` for detailed ones
+      - {field: energy, op: ">=", value: 0.8}
+```
+
+Mood fields run from 0 to 1: `energy`, `valence` (how happy it sounds), `danceability`, `acousticness`, `instrumentalness`, `speechiness`. `tempo` is in beats per minute. These need `enrich`.
+
+A `genres` entry makes one playlist per genre with at least `min_songs` songs. A song goes into every genre it has.
+
+Other fields: `plays`, `starts`, `skip_rate` (0 to 1), `days_since_played`, `days_since_added`, `release_year`, `minutes`, `top_rank`. The first four need your play history. A play counts after 30 seconds.
 
 Changing `name` does not yet rename a playlist that already exists on Spotify.
 
-## 5. Playlist folders
+## 5. Where genres and moods come from
+
+| Source | Gives | Sent |
+|---|---|---|
+| [MusicBrainz](https://musicbrainz.org) | The recording and its genre tags | ISRC codes |
+| [ListenBrainz](https://listenbrainz.org) | Album and artist genre tags | MusicBrainz IDs |
+| [ReccoBeats](https://reccobeats.com) | Energy, mood, tempo | Spotify track IDs |
+| [Wikipedia](https://en.wikipedia.org), with `--wikipedia` | Genres from song or artist pages, for songs nothing else tagged | Song and artist names |
+
+Only names in MusicBrainz's genre list count, so junk tags are dropped. No AI model is used here.
+
+## 6. Playlist folders
 
 The app has no way to create Spotify folders. Playlist names share a prefix such as `Top ·`, so you can select them together in the desktop app and drag them into a folder once.
 
-## 6. Problems
+## 7. Problems
 
 - **"The account's request quota is used up":** Spotify limits requests and does not publish the limit. Progress is saved, so run `sync` again after the time shown.
 - **"The library copy is missing or incomplete":** run `sync`. Spotify data older than 30 days is deleted, as its terms don't allow keeping it indefinitely.

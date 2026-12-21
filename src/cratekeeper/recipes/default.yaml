@@ -24,3 +24,93 @@ playlists:
       - {field: skip_rate, op: ">=", value: 0.6}
     sort: -skip_rate
     limit: 200
+
+  # Genre and mood need `cratekeeper enrich`. Until then these stay empty and are skipped.
+  - kind: genres
+    key: family
+    level: family
+    name: "Genre · {genre}"
+    min_songs: 25
+
+  - kind: genres
+    key: style
+    level: genre
+    name: "Style · {genre}"
+    min_songs: 25
+    max_playlists: 15
+
+  - kind: filter
+    key: mood-hype
+    name: "Mood · Hype"
+    where:
+      - {field: energy, op: ">=", value: 0.78}
+      - {field: danceability, op: ">=", value: 0.6}
+      - {field: tempo, op: ">=", value: 115}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-feel-good
+    name: "Mood · Feel good"
+    where:
+      - {field: valence, op: ">=", value: 0.65}
+      - {field: energy, op: ">=", value: 0.5}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-chill
+    name: "Mood · Chill"
+    where:
+      - {field: energy, op: "<=", value: 0.45}
+      - {field: valence, op: ">=", value: 0.3}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-melancholy
+    name: "Mood · Melancholy"
+    where:
+      - {field: valence, op: "<=", value: 0.3}
+      - {field: energy, op: "<=", value: 0.55}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-dark
+    name: "Mood · Dark and intense"
+    where:
+      - {field: valence, op: "<=", value: 0.35}
+      - {field: energy, op: ">=", value: 0.7}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-late-night
+    name: "Mood · Late night"
+    where:
+      - {field: energy, op: ">=", value: 0.35}
+      - {field: energy, op: "<=", value: 0.65}
+      - {field: valence, op: "<=", value: 0.5}
+      - {field: danceability, op: ">=", value: 0.55}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-focus
+    name: "Mood · Focus"
+    where:
+      - {field: instrumentalness, op: ">=", value: 0.5}
+      - {field: speechiness, op: "<", value: 0.1}
+    sort: top_rank
+    limit: 300
+
+  - kind: filter
+    key: mood-workout
+    name: "Mood · Workout"
+    where:
+      - {field: energy, op: ">=", value: 0.8}
+      - {field: tempo, op: ">=", value: 120}
+      - {field: tempo, op: "<=", value: 150}
+    sort: top_rank
+    limit: 300

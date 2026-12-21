@@ -8,11 +8,13 @@ Sorts your Spotify library into playlists and keeps them up to date. It runs on 
 **Works today**
 
 - Top playlists in bands (1–100, 101–500, 501–1,000 and so on), ranked by your real play counts.
+- Genre playlists, broad (Hip-Hop, House) and detailed (Pop Rap, Progressive House).
+- Mood playlists: Hype, Feel good, Chill, Melancholy, Dark and intense, Late night, Focus, Workout.
 - Forgotten favourites, and songs you usually skip.
 - Your own rules, in a small [recipe](src/cratekeeper/recipes/default.yaml) file you can share.
 - A preview before every change, and undo after it.
 
-**Planned:** genre and mood playlists, a web app, and playlists from a plain-English request. See the [roadmap](docs/ROADMAP.md).
+**Planned:** a web app, and playlists from a plain-English request. See the [roadmap](docs/ROADMAP.md).
 
 Login, sync and preview have run on a real account. The first real apply created four Top playlists. Undo has only been tested against a simulated Spotify.
 
@@ -26,6 +28,7 @@ make setup
 cp .env.example .env              # then paste your client ID into .env
 uv run cratekeeper login
 uv run cratekeeper sync
+uv run cratekeeper enrich --wikipedia   # genres and moods, a few minutes
 uv run cratekeeper preview        # changes nothing
 uv run cratekeeper apply
 ```
