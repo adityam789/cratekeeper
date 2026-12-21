@@ -84,3 +84,14 @@ def test_moods_and_genres_combine_in_one_filter():
     ]
     [result] = recipe.build(make(rule), songs, False)
     assert [s.key for s in result.songs] == ["k1", "k4"]
+
+
+def test_every_song_with_mood_data_gets_a_mood():
+    rule = {"kind": "moods", "key": "mood", "moods": {
+        "Calm": [{"field": "energy", "op": "<=", "value": 0.3}],
+        "Loud": [{"field": "energy", "op": ">=", "value": 0.8}, {"field": "tempo", "op": ">=", "value": 120}],
+    }}  # fmt: skip
+    songs = [song(1, energy=0.2, tempo=90.0), song(2, energy=0.9, tempo=125.0),
+             song(3, energy=0.45, tempo=100.0), song(4, energy=0.75, tempo=128.0), song(5)]  # fmt: skip
+    built = {w.name: [s.key for s in w.songs] for w in recipe.build(make(rule), songs, False)}
+    assert built == {"Mood · Calm": ["k1", "k3"], "Mood · Loud": ["k2", "k4"]}

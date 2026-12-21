@@ -115,10 +115,39 @@ class Genres(Strict):
     max_playlists: int = Field(default=20, gt=0, le=100)
 
 
+SCALE = {"tempo": 60.0}  # how far counts as "1" when measuring a near miss
+
+
+class Moods(Strict):
+    """Every song with mood data joins each mood it matches, or else the nearest one."""
+
+    kind: Literal["moods"]
+    key: Key
+    name: str = Field(default="Mood · {mood}", pattern=r"\{mood\}")
+    limit: int = Field(default=500, gt=0, le=SPOTIFY_LIMIT)
+    moods: dict[str, list[Condition]] = Field(min_length=1)
+
+    def assign(self, song: Song) -> list[str]:
+        if song.energy is None:
+            return []
+        matched = [m for m, conds in self.moods.items() if all(c.matches(song) for c in conds)]
+        return matched or [min(self.moods, key=lambda m: (self._miss(song, m), m))]
+
+    def _miss(self, song: Song, mood: str) -> float:
+        total = 0.0
+        for c in self.moods[mood]:
+            actual = getattr(song, c.field)
+            if actual is None:
+                total += 1.0
+            elif not c.matches(song):
+                total += abs(actual - c.value) / SCALE.get(c.field, 1.0)
+        return total
+
+
 class Recipe(Strict):
     version: Literal[1]
     name: str
-    playlists: list[Annotated[Top | Filter | Genres, Field(discriminator="kind")]]
+    playlists: list[Annotated[Top | Filter | Genres | Moods, Field(discriminator="kind")]]
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -151,6 +180,8 @@ def build(recipe: Recipe, songs: list[Song], has_history: bool) -> list[Wanted]:
             wanted += _bands(item, songs)
         elif isinstance(item, Genres):
             wanted += _genres(item, songs)
+        elif isinstance(item, Moods):
+            wanted += _moods(item, songs)
         elif has_history or not item.needs_history:
             wanted.append(Wanted(item.key, item.name, _select(item, songs)))
     return wanted
@@ -188,6 +219,20 @@ def _genres(item: Genres, songs: list[Song]) -> list[Wanted]:
         name = item.name.replace("{genre}", vocab.display(tag) if item.level == "genre" else tag)
         slug = re.sub(r"[^a-z0-9]+", "-", tag.casefold()).strip("-")
         wanted.append(Wanted(f"{item.key}:{slug}", name, ordered[:SPOTIFY_LIMIT]))
+    return wanted
+
+
+def _moods(item: Moods, songs: list[Song]) -> list[Wanted]:
+    groups: dict[str, list[Song]] = {mood: [] for mood in item.moods}
+    for song in songs:
+        for mood in item.assign(song):
+            groups[mood].append(song)
+    wanted = []
+    for mood, members in groups.items():
+        ordered = sorted(members, key=lambda s: (s.top_rank is None, s.top_rank or 0, s.key))
+        slug = re.sub(r"[^a-z0-9]+", "-", mood.casefold()).strip("-")
+        name = item.name.replace("{mood}", mood)
+        wanted.append(Wanted(f"{item.key}-{slug}", name, ordered[: item.limit]))
     return wanted
 
 

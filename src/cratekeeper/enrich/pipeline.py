@@ -35,11 +35,17 @@ def _mark(
     )
 
 
-def _tag(db: sqlite3.Connection, isrc: str, level: str, tags: list[tuple[str, int]]) -> None:
+def _tag(
+    db: sqlite3.Connection,
+    isrc: str,
+    level: str,
+    tags: list[tuple[str, int]],
+    normalise: Callable[[str], str | None] = vocab.canonical,
+) -> None:
     db.execute("DELETE FROM genre_tags WHERE isrc = ? AND level = ?", (isrc, level))
     votes: dict[str, int] = {}
     for name, count in tags:
-        if (genre := vocab.canonical(name)) and count > 0:
+        if (genre := normalise(name)) and count > 0:
             votes[genre] = max(votes.get(genre, 0), count)
     db.executemany(
         "INSERT INTO genre_tags VALUES (?, ?, ?, ?)",
@@ -125,6 +131,23 @@ def run(
         )
         db.execute("COMMIT")
         progress("ReccoBeats", min((i + 1) * sources.RB_BATCH, len(rows)), len(rows))
+
+    rows = _due(db, "deezer", now(), songs)
+    album_genres: dict[int, list[str]] = {}
+    for i, row in enumerate(rows):
+        album = sources.deezer_album(web, row["isrc"])
+        if album is not None and album not in album_genres:
+            album_genres[album] = sources.deezer_genres(web, album)
+        names = album_genres.get(album, []) if album is not None else []
+        db.execute("BEGIN")
+        _tag(db, row["isrc"], "deezer", [(n, 2) for n in names], vocab.from_deezer)
+        tagged = db.execute(
+            "SELECT 1 FROM genre_tags WHERE isrc = ? AND level = 'deezer'", (row["isrc"],)
+        ).fetchone()
+        _mark(db, "deezer", [row["isrc"]], {row["isrc"]} if tagged else set(), now())
+        db.execute("COMMIT")
+        if i % 20 == 0 or i + 1 == len(rows):
+            progress("Deezer", i + 1, len(rows))
 
     if not use_wikipedia:
         return

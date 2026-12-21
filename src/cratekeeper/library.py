@@ -27,7 +27,9 @@ class Song:
     isrc: str | None = None
     genres: list[str] = field(default_factory=list)  # detailed, strongest first
     families: list[str] = field(default_factory=list)  # broad
-    genre_source: str | None = None  # 'song' or 'artist'
+    genre_source: str | None = None  # see tags.Tags.genre_source
+    mood_estimated: bool = False  # features guessed from genre, not measured
+    genre_refined: str | None = None  # how a broad-only song got a specific genre
     energy: float | None = None
     valence: float | None = None
     danceability: float | None = None
@@ -113,14 +115,16 @@ def _add_history(
 
 
 def _add_tags(db: sqlite3.Connection, songs: dict[str, Song]) -> None:
-    genres, features, source = tags.load(db)
+    found = tags.load(db)
     for song in songs.values():
         if song.isrc is None:
             continue
-        song.genres = genres.get(song.isrc, [])
+        song.genres = found.genres.get(song.isrc, [])
         song.families = tags.families(song.genres)
-        song.genre_source = source.get(song.isrc) if song.genres else None
-        for name, value in features.get(song.isrc, {}).items():
+        song.genre_source = found.genre_source.get(song.isrc)
+        song.mood_estimated = found.estimated.get(song.isrc, False)
+        song.genre_refined = found.refined.get(song.isrc)
+        for name, value in found.features.get(song.isrc, {}).items():
             if hasattr(song, name):
                 setattr(song, name, value)
 

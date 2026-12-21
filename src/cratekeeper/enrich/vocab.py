@@ -36,6 +36,23 @@ _UPPER = {"edm", "idm", "uk", "us", "dnb", "ebm", "r&b"}
 _COMPILED = [(name, re.compile(pattern)) for name, pattern in FAMILIES]
 
 
+# Families about where music comes from rather than its style. A song keeps one of
+# these even when style genres outscore it ("dance-pop" and "filmi" both hold).
+SCENES = {"Desi", "Latin", "Afro & Caribbean"}
+EXTRA = ["soundtrack"]  # useful names missing from MusicBrainz's list
+# Deezer's broad genre names. None means too vague to use.
+DEEZER = {
+    "electro": "electronic", "films/games": None, "film scores": "soundtrack",
+    "rap/hip hop": "hip hop", "bollywood": "filmi", "indian music": "indian pop",
+    "techno/house": "house", "international pop": "pop", "asian music": None,
+    "singer & songwriter": "singer-songwriter", "indie rock/rock pop": "indie rock",
+    "electro pop/electro rock": "electropop", "alternative": None, "latin music": "latin",
+    "soul & funk": "soul", "african music": "afrobeats", "dancehall/ragga": "dancehall",
+    "kids": None, "brazilian music": "mpb", "electro hip hop": "hip hop",
+    "chill out/trip-hop/lounge": "downtempo",
+}  # fmt: skip
+
+
 def _squash(name: str) -> str:
     return re.sub(r"[\s\-_]+", "", name.casefold())
 
@@ -44,12 +61,19 @@ def _squash(name: str) -> str:
 def _vocabulary() -> dict[str, str]:
     path = Path(__file__).with_name("genres.txt")
     names = [line for line in path.read_text(encoding="utf-8").splitlines() if line[:1] != "#"]
-    return {_squash(name): name for name in names if name}
+    return {_squash(name): name for name in [*names, *EXTRA] if name}
 
 
 def canonical(name: str) -> str | None:
     """The MusicBrainz name for a genre, or None if it is not a genre at all."""
     return _vocabulary().get(_squash(name))
+
+
+def from_deezer(name: str) -> str | None:
+    key = name.strip().casefold()
+    if key in DEEZER:
+        return DEEZER[key]
+    return canonical(key)
 
 
 def display(genre: str) -> str:

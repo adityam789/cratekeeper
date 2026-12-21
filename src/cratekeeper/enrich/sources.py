@@ -10,6 +10,7 @@ MB = "https://musicbrainz.org/ws/2/recording"
 LB = "https://api.listenbrainz.org/1/metadata/recording/"
 RB = "https://api.reccobeats.com/v1/audio-features"
 WIKI = "https://en.wikipedia.org/w/api.php"
+DEEZER = "https://api.deezer.com"
 MB_BATCH, LB_BATCH, RB_BATCH = 20, 25, 40
 FEATURES = (
     "energy",
@@ -71,6 +72,18 @@ def reccobeats(web: Polite, track_ids: list[str]) -> dict[str, dict[str, float]]
         if track_id and all(isinstance(row.get(k), int | float) for k in FEATURES):
             result[track_id] = {k: float(row[k]) for k in FEATURES}
     return result
+
+
+def deezer_album(web: Polite, isrc: str) -> int | None:
+    """Deezer's album ID for the track with this ISRC."""
+    data = web.get_json(f"{DEEZER}/track/isrc:{isrc}") or {}
+    album = data.get("album") if "error" not in data else None
+    return album.get("id") if isinstance(album, dict) else None
+
+
+def deezer_genres(web: Polite, album_id: int) -> list[str]:
+    data = web.get_json(f"{DEEZER}/album/{album_id}") or {}
+    return [g["name"] for g in (data.get("genres") or {}).get("data", []) if "name" in g]
 
 
 _REF = re.compile(r"<ref[^>]*/>|<ref[^>]*>.*?</ref>|<!--.*?-->", re.S)
