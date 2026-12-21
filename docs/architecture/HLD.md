@@ -4,6 +4,8 @@
 flowchart LR
   S[(Spotify Web API)] -->|liked songs, own playlists| Y[sync]
   E[Streaming history export] --> I[import]
+  O[(MusicBrainz, ListenBrainz,<br/>ReccoBeats, Wikipedia)] -->|by ISRC| N[enrich]
+  N --> D
   Y --> D[(SQLite)]
   I --> D
   D --> L[library: one row per song]
@@ -24,6 +26,8 @@ The flow is one-way: read, decide, compare, then write. Only the executor writes
 - **Play counts come from the user's export.** The Spotify API has no play counts.
 - **Songs, not track IDs.** One song often has several IDs. Plays are added up across releases, and a playlist holds each song once.
 - **Recipes are data, not code.** Opening someone else's recipe can't run anything. The planned language model will write recipes, so its output gets the same checks.
+- **Open data is keyed by ISRC.** Genre and mood rows aren't Spotify content, so they don't expire with it, and they survive a resync.
+- **Web lookups without AI.** Wikipedia infoboxes list genres in a fixed field, so a parser reads them. That keeps Spotify data away from any model.
 - **Own playlists only.** The `managed` table lists the playlists the app created. It never writes to anything else.
 
 ## Limits set by Spotify (checked December 2026)

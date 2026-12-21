@@ -58,3 +58,29 @@ def test_default_recipe_is_valid():
 def test_bad_recipes_are_refused(bad):
     with pytest.raises(ValidationError):
         make(bad)
+
+
+def test_genre_playlists_need_enough_songs_and_allow_overlap():
+    songs = [
+        song(n, top_rank=n, genres=["trap", "hip hop"], families=["Hip-Hop"]) for n in range(30)
+    ]
+    songs += [song(100, genres=["polka"], families=[])]
+    rule = {"kind": "genres", "key": "style", "level": "genre", "min_songs": 25,
+            "name": "Style · {genre}"}  # fmt: skip
+    built = recipe.build(make(rule), songs, False)
+    assert [(w.key, w.name, len(w.songs)) for w in built] == [
+        ("style:trap", "Style · Trap", 30),
+    ]
+
+
+def test_moods_and_genres_combine_in_one_filter():
+    rule = {"kind": "filter", "key": "f", "name": "F", "sort": "top_rank",
+            "where": [{"field": "family", "has": "house"}, {"field": "energy", "op": ">=", "value": 0.8}]}  # fmt: skip
+    songs = [
+        song(1, top_rank=2, families=["House"], energy=0.9),
+        song(2, top_rank=1, families=["House"], energy=0.5),
+        song(3, top_rank=3, families=["Pop"], energy=0.9),
+        song(4, families=["House"], energy=0.95),
+    ]
+    [result] = recipe.build(make(rule), songs, False)
+    assert [s.key for s in result.songs] == ["k1", "k4"]

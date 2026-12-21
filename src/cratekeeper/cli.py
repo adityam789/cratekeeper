@@ -10,7 +10,9 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import config, db, executor, history, library, planner, recipe, sync
+from . import config, db, executor, history, library, planner, recipe, review, sync
+from .enrich import pipeline
+from .enrich.http import Polite, SourceError
 from .spotify import auth
 from .spotify.client import Spotify, SpotifyError
 
@@ -35,6 +37,7 @@ def friendly_errors() -> Iterator[None]:
         history.HistoryError,
         recipe.RecipeError,
         NotReady,
+        SourceError,
     ) as error:
         console.print(f"[red]{type(error).__name__}:[/] {error}", highlight=False)
         raise typer.Exit(1) from error
@@ -85,6 +88,54 @@ def import_history(path: Path) -> None:
     with friendly_errors():
         added = history.import_history(open_db(), path)
     console.print(f"Imported {added} new plays.")
+
+
+@app.command()
+def enrich(
+    wikipedia: bool = typer.Option(
+        False, "--wikipedia", help="Also look up songs no database tagged on Wikipedia (slower)."
+    ),
+) -> None:
+    """Fetch genres and moods from free public sources. Safe to re-run; it resumes."""
+    with friendly_errors(), console.status("Looking up songs") as status:
+        conn = open_db()
+        if not conn.execute("SELECT 1 FROM tracks LIMIT 1").fetchone():
+            raise NotReady("No songs yet. Run: cratekeeper sync")
+        web = Polite(httpx.Client(timeout=60, follow_redirects=True))
+        pipeline.run(
+            conn,
+            web,
+            wikipedia,
+            lambda source, n, total: status.update(f"{source}: {n} of {total}"),
+        )
+    songs = library.load_songs(conn)
+    with_genre = sum(1 for s in songs if s.genres)
+    with_mood = sum(1 for s in songs if s.energy is not None)
+    console.print(f"Genres for {with_genre} of {len(songs)} songs, mood data for {with_mood}.")
+
+
+@app.command(name="review")
+def review_command(
+    score: bool = typer.Option(False, "--score", help="Score your filled-in answers."),
+    path: Path = RecipeOption,
+) -> None:
+    """Write 100 songs to check by hand, or score your answers with --score."""
+    with friendly_errors():
+        file = config.home() / "review.csv"
+        if score:
+            if not file.is_file():
+                raise NotReady("No review file yet. Run: cratekeeper review")
+            for group, (right, total) in sorted(review.score(file).items()):
+                console.print(f"{group}: {right} of {total} right ({right / total:.0%})")
+            return
+        conn = open_db()
+        songs = library.load_songs(conn)
+        wanted = recipe.build(recipe.load(path), songs, library.has_history(conn))
+        count = review.write(file, songs, wanted)
+    console.print(
+        f"Wrote {count} songs to {file}\nFill in the two y/n columns, save as CSV, "
+        "then run: cratekeeper review --score"
+    )
 
 
 @app.command()

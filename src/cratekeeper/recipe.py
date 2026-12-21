@@ -1,6 +1,7 @@
 """Recipes: shareable YAML files that say which playlists to build."""
 
 import operator
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -8,6 +9,7 @@ from typing import Annotated, Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from .enrich import vocab
 from .library import Song
 
 DEFAULT = Path(__file__).parent / "recipes" / "default.yaml"
@@ -22,6 +24,13 @@ NumberField = Literal[
     "release_year",
     "minutes",
     "top_rank",
+    "energy",
+    "valence",
+    "danceability",
+    "acousticness",
+    "instrumentalness",
+    "speechiness",
+    "tempo",
 ]
 FROM_HISTORY = {"plays", "starts", "skip_rate", "days_since_played"}
 OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "=": operator.eq}
@@ -44,6 +53,17 @@ class Condition(Strict):
     def matches(self, song: Song) -> bool:
         actual = getattr(song, self.field)
         return actual is not None and bool(OPS[self.op](actual, self.value))
+
+
+class HasTag(Strict):
+    """Matches songs tagged with a genre (detailed) or family (broad), e.g. "house"."""
+
+    field: Literal["genre", "family"]
+    has: str = Field(min_length=1)
+
+    def matches(self, song: Song) -> bool:
+        values = song.genres if self.field == "genre" else song.families
+        return self.has.casefold() in (v.casefold() for v in values)
 
 
 class Top(Strict):
@@ -69,7 +89,7 @@ class Filter(Strict):
     kind: Literal["filter"]
     key: Key
     name: str = Field(min_length=1, max_length=100)
-    where: list[Condition] = Field(min_length=1)
+    where: list[Condition | HasTag] = Field(min_length=1)
     sort: str = "-plays"
     limit: int = Field(default=500, gt=0, le=SPOTIFY_LIMIT)
 
@@ -84,10 +104,21 @@ class Filter(Strict):
         return any(c.field in FROM_HISTORY for c in self.where)
 
 
+class Genres(Strict):
+    """One playlist per genre that has enough songs. A song joins each of its genres."""
+
+    kind: Literal["genres"]
+    key: Key
+    level: Literal["family", "genre"]
+    name: str = Field(default="Genre · {genre}", pattern=r"\{genre\}")
+    min_songs: int = Field(default=25, gt=0)
+    max_playlists: int = Field(default=20, gt=0, le=100)
+
+
 class Recipe(Strict):
     version: Literal[1]
     name: str
-    playlists: list[Annotated[Top | Filter, Field(discriminator="kind")]]
+    playlists: list[Annotated[Top | Filter | Genres, Field(discriminator="kind")]]
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -118,6 +149,8 @@ def build(recipe: Recipe, songs: list[Song], has_history: bool) -> list[Wanted]:
     for item in recipe.playlists:
         if isinstance(item, Top):
             wanted += _bands(item, songs)
+        elif isinstance(item, Genres):
+            wanted += _genres(item, songs)
         elif has_history or not item.needs_history:
             wanted.append(Wanted(item.key, item.name, _select(item, songs)))
     return wanted
@@ -137,6 +170,25 @@ def _bands(item: Top, songs: list[Song]) -> list[Wanted]:
         )
         for low, high in zip(edges, item.bands, strict=False)
     ]
+
+
+def _genres(item: Genres, songs: list[Song]) -> list[Wanted]:
+    groups: dict[str, list[Song]] = {}
+    for song in songs:
+        tags = song.families if item.level == "family" else song.genres
+        for tag in tags:
+            if item.level == "genre" and tag in vocab.GENERIC:
+                continue
+            groups.setdefault(tag, []).append(song)
+    big = [g for g in groups if len(groups[g]) >= item.min_songs]
+    big = sorted(big, key=lambda g: (-len(groups[g]), g))[: item.max_playlists]
+    wanted = []
+    for tag in sorted(big):
+        ordered = sorted(groups[tag], key=lambda s: (s.top_rank is None, s.top_rank or 0, s.key))
+        name = item.name.replace("{genre}", vocab.display(tag) if item.level == "genre" else tag)
+        slug = re.sub(r"[^a-z0-9]+", "-", tag.casefold()).strip("-")
+        wanted.append(Wanted(f"{item.key}:{slug}", name, ordered[:SPOTIFY_LIMIT]))
+    return wanted
 
 
 def _select(item: Filter, songs: list[Song]) -> list[Song]:

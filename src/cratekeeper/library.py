@@ -2,8 +2,10 @@
 
 import sqlite3
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+
+from . import tags
 
 PLAY_MS = 30_000  # Spotify counts a stream after 30 seconds
 
@@ -22,6 +24,17 @@ class Song:
     skip_rate: float | None = None
     days_since_played: float | None = None
     top_rank: int | None = None  # 1 is the most played
+    isrc: str | None = None
+    genres: list[str] = field(default_factory=list)  # detailed, strongest first
+    families: list[str] = field(default_factory=list)  # broad
+    genre_source: str | None = None  # 'song' or 'artist'
+    energy: float | None = None
+    valence: float | None = None
+    danceability: float | None = None
+    acousticness: float | None = None
+    instrumentalness: float | None = None
+    speechiness: float | None = None
+    tempo: float | None = None
 
 
 def _days_since(stamp: str | None, now: datetime) -> float | None:
@@ -54,9 +67,11 @@ def load_songs(db: sqlite3.Connection, now: datetime | None = None) -> list[Song
                 release_year=row["release_year"],
                 minutes=row["duration_ms"] / 60_000,
                 days_since_added=_days_since(row["added"], now),
+                isrc=row["isrc"],
             ),
         )
 
+    _add_tags(db, songs)
     if has_history(db):
         _add_history(db, songs, key_of_track, now)
     else:
@@ -95,6 +110,19 @@ def _add_history(
             song.skip_rate = skips[key] / song.starts
     played = [s for s in songs.values() if s.plays]
     _rank(sorted(played, key=lambda s: (-s.plays, -heard_ms[s.key], s.key)))
+
+
+def _add_tags(db: sqlite3.Connection, songs: dict[str, Song]) -> None:
+    genres, features, source = tags.load(db)
+    for song in songs.values():
+        if song.isrc is None:
+            continue
+        song.genres = genres.get(song.isrc, [])
+        song.families = tags.families(song.genres)
+        song.genre_source = source.get(song.isrc) if song.genres else None
+        for name, value in features.get(song.isrc, {}).items():
+            if hasattr(song, name):
+                setattr(song, name, value)
 
 
 def _rank(ordered: list[Song]) -> None:

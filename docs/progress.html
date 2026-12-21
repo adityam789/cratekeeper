@@ -31,8 +31,8 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#1
 .tour{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:22px 40px;margin-top:20px}.tour p{margin:4px 0 0;font-size:15px}
 </style></head><body>
 <header class="band hero"><div class="in"><div class="t">
-<h1>Your first four Top playlists are on Spotify. Genre and mood are next.</h1>
-<p>Steps 1 to 3 of 7 are built and merged. It read your 1,398 songs and created four private Top playlists with 1,356 of them. Steps 1 to 3 of 7 are done.</p>
+<h1>Genre and mood are ready for your check.</h1>
+<p>Steps 1 to 3 of 7 are built and merged. Genres for 90% of your songs and mood data for 82%. 31 new playlists are waiting until you check 100 songs. Steps 1 to 4 of 7 are done.</p>
 <p><a href="https://github.com/adityam789/cratekeeper">Code on GitHub</a> · Updated 21 December 2026</p></div>
 <svg viewBox="0 0 520 330" role="img" aria-label="A record crate with dividers: the Top and Rediscover dividers are filled, Genre and Mood are outlines still to come">
 <g font-family="Familjen Grotesk,system-ui,sans-serif" font-weight="700" font-size="19">
@@ -45,14 +45,16 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#1
 </div></header>
 
 <section class="band need"><div class="in"><h2>What I need from you</h2><ol>
-<li><b>Import your play history</b> when Spotify emails it. You have already requested it.</li></ol></div></section>
+<li><b>Check 100 songs</b> in <code>~/.cratekeeper/review.csv</code>: mark genre and mood y or n, save, then run <code>uv run cratekeeper review --score</code>.</li>
+<li><b>Import your play history</b> when Spotify emails it.</li></ol></div></section>
 
 <section class="band"><div class="in"><h2>Progress</h2><ul class="steps">
 <li class="done"><span class="tag">Merged</span><div><h3>1. Foundation</h3><p>Package, storage, tests, automatic checks.</p></div></li>
 <li class="done"><span class="tag">Merged</span><div><h3>2. Login and sync</h3><p>Reads Liked Songs and your own playlists. Picks up where it stopped if Spotify cuts it off.</p></div></li>
 <li class="done"><span class="tag">Merged</span><div><h3>3. Top playlists</h3><p>History import, shareable recipes, preview, apply and undo.</p></div></li>
 <li class="done"><span class="tag">Done</span><div><h3>First real apply</h3><p>Four Top playlists created. Running it again changed nothing, as it should.</p></div></li>
-<li class="now"><span class="tag">Building</span><div><h3>4. Genre and mood</h3><p>In a random sample of 120 songs, open databases had a genre for 88% and mood data for 86%. A local web search will fill the gaps. About 100 songs for you to check.</p></div></li>
+<li class="done"><span class="tag">Merged</span><div><h3>4. Genre and mood</h3><p>MusicBrainz, ListenBrainz and ReccoBeats, with Wikipedia for 40 songs nothing else knew. 9 broad genres, 14 styles, 8 moods.</p></div></li>
+<li class="now"><span class="tag">Needs you</span><div><h3>Check 100 songs</h3><p>Your answers tune the rules before the 31 playlists are created.</p></div></li>
 <li><span class="tag">Later</span><div><h3>5. Web app and plain-English requests</h3><p>Uses the local model you already have.</p></div></li>
 <li><span class="tag">Later</span><div><h3>6. Local audio model</h3><p>Optional, for songs no open database knows.</p></div></li>
 <li><span class="tag">Phase 2</span><div><h3>7. Your website</h3><p>Other people sort their own libraries.</p></div></li></ul></div></section>
@@ -90,5 +92,5 @@ $('facts').innerHTML=[[s.plays,'plays'],[s.rank?'#'+f(s.rank):'None','rank'],[s.
 $('lands').innerHTML=[[i>=0,i>=0?`Top ${f((bands[i-1]||0)+1)}–${f(bands[i])}`:'Top','Ranked by plays of 30 seconds or more'],[s.plays>=15&&s.days>=180,'Forgotten favourites','15 or more plays, none in the last 180 days'],[s.starts>=5&&s.skip>=.6,'Usually skipped','Started 5 or more times, skipped at least 60%']].map(([on,n,w])=>`<li class="${on?'on':''}"><b>${n}${on?'':' (no)'}</b>${w}</li>`).join('')};
 $('pick').innerHTML=songs.map(s=>`<button>${s[0]}</button>`).join('');
 $('pick').querySelectorAll('button').forEach((b,k)=>b.addEventListener('click',()=>show(k)));show(1);
-$('tour').innerHTML=[['cli.py','Start here. Each command is a short function that calls the modules below.'],['sync.py','Copies your library page by page and remembers its place.'],['songs.py','Decides that a remaster is the same song and a live version is not.'],['history.py','Reads the export Spotify sends you. Importing twice is harmless.'],['library.py','Turns tracks and plays into one row per song, with a rank.'],['recipe.py','Checks a recipe file and picks the songs for each playlist.'],['planner.py','Compares what you want with what is on Spotify. Never writes.'],['executor.py','Makes the changes, keeps the journal, runs undo.'],['spotify/client.py','Talks to Spotify and tells "slow down" apart from "quota used up".'],['spotify/auth.py','Logs you in without a client secret.'],['db.py','The tables, and the 30-day expiry of Spotify data.']].map(([n,d])=>`<div><h3><a href="${R+n}">${n}</a></h3><p>${d}</p></div>`).join('');
+$('tour').innerHTML=[['cli.py','Start here. Each command is a short function that calls the modules below.'],['sync.py','Copies your library page by page and remembers its place.'],['songs.py','Decides that a remaster is the same song and a live version is not.'],['history.py','Reads the export Spotify sends you. Importing twice is harmless.'],['library.py','Turns tracks and plays into one row per song, with a rank.'],['recipe.py','Checks a recipe file and picks the songs for each playlist.'],['planner.py','Compares what you want with what is on Spotify. Never writes.'],['executor.py','Makes the changes, keeps the journal, runs undo.'],['spotify/client.py','Talks to Spotify and tells "slow down" apart from "quota used up".'],['spotify/auth.py','Logs you in without a client secret.'],['enrich/pipeline.py','Looks each song up in each free source once, and resumes if stopped.'],['tags.py','Weighs tags by where they came from and picks each song\'s genres.'],['db.py','The tables, and the 30-day expiry of Spotify data.']].map(([n,d])=>`<div><h3><a href="${R+n}">${n}</a></h3><p>${d}</p></div>`).join('');
 }</script></body></html>
