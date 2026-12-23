@@ -56,14 +56,28 @@ class Condition(Strict):
 
 
 class HasTag(Strict):
-    """Matches songs tagged with a genre (detailed) or family (broad), e.g. "house"."""
+    """Matches songs with a genre, family (broad genre) or mood, e.g. "house".
 
-    field: Literal["genre", "family"]
-    has: str = Field(min_length=1)
+    "genre" also accepts family names, so one list can mix "trap" and "Desi". A list
+    matches any of its names; with exclude, it matches songs that have none of them.
+    """
+
+    field: Literal["genre", "family", "mood"]
+    has: str | list[str] = Field(min_length=1)
+    exclude: bool = False
+
+    @property
+    def names(self) -> list[str]:
+        return [self.has] if isinstance(self.has, str) else self.has
 
     def matches(self, song: Song) -> bool:
-        values = song.genres if self.field == "genre" else song.families
-        return self.has.casefold() in (v.casefold() for v in values)
+        values = {
+            "genre": [*song.genres, *song.families],
+            "family": song.families,
+            "mood": song.moods,
+        }[self.field]
+        have = {v.casefold() for v in values}
+        return any(n.casefold() in have for n in self.names) != self.exclude
 
 
 class Top(Strict):
@@ -173,7 +187,43 @@ def load(path: Path = DEFAULT) -> Recipe:
         raise RecipeError(f"{path}: {error}") from error
 
 
+class Requests(Strict):
+    """Playlists the user asked for in their own words, kept next to the recipe."""
+
+    playlists: list[Filter] = []
+
+
+def load_requests(path: Path) -> list[Filter]:
+    if not path.is_file():
+        return []
+    try:
+        return Requests.model_validate(yaml.safe_load(path.read_text(encoding="utf-8"))).playlists
+    except (OSError, yaml.YAMLError, ValidationError) as error:
+        raise RecipeError(f"{path}: {error}") from error
+
+
+def save_requests(path: Path, items: list[Filter]) -> None:
+    data = Requests(playlists=items).model_dump(mode="json", exclude_defaults=False)
+    text = "# Playlists you asked for. Edit freely; cratekeeper ask adds to this file.\n"
+    path.write_text(text + yaml.safe_dump(data, sort_keys=False, allow_unicode=True), "utf-8")
+
+
+def with_requests(base: Recipe, items: list[Filter]) -> Recipe:
+    taken = {p.key for p in base.playlists}
+    extra = [i for i in items if i.key not in taken]
+    return Recipe(version=1, name=base.name, playlists=[*base.playlists, *extra])
+
+
+def mood_rules(recipe: Recipe) -> Moods:
+    """The recipe's moods, or the default recipe's when it has none."""
+    found = [p for p in recipe.playlists if isinstance(p, Moods)]
+    return found[0] if found else next(p for p in load().playlists if isinstance(p, Moods))
+
+
 def build(recipe: Recipe, songs: list[Song], has_history: bool) -> list[Wanted]:
+    moods = mood_rules(recipe)
+    for song in songs:
+        song.moods = moods.assign(song)
     wanted: list[Wanted] = []
     for item in recipe.playlists:
         if isinstance(item, Top):

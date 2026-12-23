@@ -30,6 +30,7 @@ class Song:
     genre_source: str | None = None  # see tags.Tags.genre_source
     mood_estimated: bool = False  # features guessed from genre, not measured
     genre_refined: str | None = None  # how a broad-only song got a specific genre
+    moods: list[str] = field(default_factory=list)  # set by recipe.build
     energy: float | None = None
     valence: float | None = None
     danceability: float | None = None

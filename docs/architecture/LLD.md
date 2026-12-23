@@ -18,6 +18,7 @@
 | `enrich/pipeline.py` | Looks each song up once per source, resumable |
 | `enrich/vocab.py` | Genre list, broad families, display names |
 | `tags.py` | Picks each song's genres from the stored tags |
+| `ask.py` | Request to rule through Ollama, checks, loosening |
 | `review.py` | Hand-check sample and scoring |
 | `cli.py` | Commands |
 
@@ -92,6 +93,15 @@ For each write, the executor:
 If step 4 stops half way, the playlist no longer matches "last written". The next preview shows it as edited, and `undo` restores the earlier songs. If the app stops during step 2, after Spotify creates the playlist but before its ID is saved, an empty playlist is left behind for you to delete.
 
 `undo` reverses the latest run, newest change first. It skips playlists you edited after that run.
+
+## Requests
+
+1. `ask.ask` sends Ollama a fixed system prompt (fields, families, moods, three examples) and the user's sentence. Ollama's `format` holds a JSON schema, so the answer has fixed keys: `name`, `genres`, `exclude_genres`, `moods`, `numbers`, `sort`, `limit`. Temperature is 0.
+2. `ask.to_rule` checks each part. A genre word becomes a family when it is broad ("rap" to Hip-Hop, "bollywood" to Desi), else a MusicBrainz genre, else it is left out with a note. Unknown moods and unreadable limits are left out. Limits every song meets, such as `days_since_added >= 0`, are dropped. The result is a `recipe.Filter` with key `ask-<slug>`, at most 500 songs.
+3. `ask.loosen` runs on the library, not in the model. While fewer than 10 songs match, it drops sound limits in this order: valence, danceability, acousticness, speechiness, energy, instrumentalness, tempo.
+4. Saved rules go to `requests.yaml`. `cli.load_recipe` appends them to the recipe; a key the recipe already uses is skipped.
+
+`recipe.build` first gives each song its moods from the recipe's `moods` entry, or the default recipe's, so a `{field: mood}` condition works in any recipe.
 
 ## Errors
 
