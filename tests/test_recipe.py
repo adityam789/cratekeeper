@@ -95,3 +95,16 @@ def test_every_song_with_mood_data_gets_a_mood():
              song(3, energy=0.45, tempo=100.0), song(4, energy=0.75, tempo=128.0), song(5)]  # fmt: skip
     built = {w.name: [s.key for s in w.songs] for w in recipe.build(make(rule), songs, False)}
     assert built == {"Mood · Calm": ["k1", "k3"], "Mood · Loud": ["k2", "k4"]}
+
+
+def test_decades_group_by_release_year_and_skip_small_ones():
+    songs = [song(n) for n in range(30)] + [song(100 + n) for n in range(5)]
+    for s in songs[30:]:
+        s.release_year = 1994
+    songs.append(song(200))
+    songs[-1].release_year = None
+    wanted = recipe.build(make({"kind": "decades", "key": "era", "min_songs": 5}), songs, True)
+    assert [(w.key, w.name, len(w.songs)) for w in wanted] == [
+        ("era:1990s", "Era · 1990s", 5),
+        ("era:2020s", "Era · 2020s", 30),
+    ]

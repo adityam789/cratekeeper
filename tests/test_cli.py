@@ -36,12 +36,12 @@ def test_whole_journey(run, spotify, tmp_path):
     assert run("apply", input="n\n").exit_code != 0
     assert spotify.playlists == {}
     result = run("apply", "--yes")
-    assert "Updated 2 playlists" in result.output, result.output
+    assert "Updated 3 playlists" in result.output, result.output
     sizes = {p["name"]: len(p["items"]) for p in spotify.playlists.values()}
-    assert sizes == {"Top · 001–100": 100, "Top · 101–500": 30}
+    assert sizes == {"Top · 001–100": 100, "Top · 101–500": 30, "Era · 2020s": 130}
     assert spotify.uris("new0")[0] == "spotify:track:t130"
 
-    assert "Reversed 2" in run("undo").output
+    assert "Reversed 3" in run("undo").output
     assert not any(p["listed"] for p in spotify.playlists.values())
 
 

@@ -66,6 +66,8 @@ Genre and mood conditions:
 
 Mood fields run from 0 to 1: `energy`, `valence` (how happy it sounds), `danceability`, `acousticness`, `instrumentalness`, `speechiness`. `tempo` is in beats per minute. These need `enrich`.
 
+A `decades` entry makes one playlist per decade of release with at least `min_songs` songs.
+
 A `genres` entry makes one playlist per genre with at least `min_songs` songs. A song goes into every genre it has.
 
 Other fields: `plays`, `starts`, `skip_rate` (0 to 1), `days_since_played`, `days_since_added`, `release_year`, `minutes`, `top_rank`. The first four need your play history. A play counts after 30 seconds.
