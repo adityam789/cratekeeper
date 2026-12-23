@@ -10,7 +10,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import config, db, executor, history, library, planner, recipe, review, sync
+from . import ask, config, db, executor, history, library, planner, recipe, review, sync
 from .enrich import pipeline
 from .enrich.http import Polite, SourceError
 from .spotify import auth
@@ -38,6 +38,7 @@ def friendly_errors() -> Iterator[None]:
         recipe.RecipeError,
         NotReady,
         SourceError,
+        ask.AskError,
     ) as error:
         console.print(f"[red]{type(error).__name__}:[/] {error}", highlight=False)
         raise typer.Exit(1) from error
@@ -45,6 +46,19 @@ def friendly_errors() -> Iterator[None]:
 
 def open_db() -> sqlite3.Connection:
     return db.connect(config.db_path())
+
+
+def requests_path() -> Path:
+    return config.home() / "requests.yaml"
+
+
+def load_recipe(path: Path) -> recipe.Recipe:
+    """The recipe plus the playlists asked for with `cratekeeper ask`."""
+    return recipe.with_requests(recipe.load(path), recipe.load_requests(requests_path()))
+
+
+def make_model() -> ask.Model:
+    return ask.Model(httpx.Client())
 
 
 def make_auth() -> auth.Auth:
@@ -133,7 +147,7 @@ def review_command(
             return
         conn = open_db()
         songs = library.load_songs(conn)
-        wanted = recipe.build(recipe.load(path), songs, library.has_history(conn))
+        wanted = recipe.build(load_recipe(path), songs, library.has_history(conn))
         guessed = {
             s.key
             for s in songs
@@ -144,6 +158,61 @@ def review_command(
         f"Wrote {count} songs to {file}\nFill in the two y/n columns, save as CSV, "
         "then run: cratekeeper review --score"
     )
+
+
+@app.command(name="ask")
+def ask_command(
+    request: str = typer.Argument(..., help='For example: "upbeat 2010s pop for a road trip"'),
+    yes: bool = typer.Option(False, "--yes", help="Keep it without asking."),
+) -> None:
+    """Describe a playlist in your own words. A model on this computer writes the rule."""
+    with friendly_errors():
+        with console.status(f"Asking {make_model().name}"):
+            draft = ask.ask(make_model(), request)
+        conn = open_db()
+        songs = library.load_songs(conn)
+        recipe.build(load_recipe(recipe.DEFAULT), songs, True)  # tags each song's moods
+        rule, loosened = ask.loosen(draft.rule, songs)
+        console.print(f"[bold]{rule.name}[/]")
+        for line in ask.describe(rule):
+            console.print(f"  {line}", highlight=False)
+        for note in draft.notes + loosened:
+            console.print(f"  [yellow]{note}[/]", highlight=False)
+        [result] = recipe.build(recipe.Recipe(version=1, name="ask", playlists=[rule]), songs, True)
+        console.print(f"{len(result.songs)} of your songs match today.")
+        if rule.needs_history and not library.has_history(conn):
+            console.print("[yellow]This uses play counts, which need your play history.[/]")
+        for song in result.songs[:8]:
+            console.print(f"  {song.name} · {song.artist}", highlight=False)
+        if not result.songs:
+            return
+        if not yes and not typer.confirm("Keep this playlist?", default=True):
+            return
+        saved = recipe.load_requests(requests_path())
+        saved = [r for r in saved if r.key != rule.key] + [rule]
+        recipe.save_requests(requests_path(), saved)
+    console.print("Saved. Run cratekeeper preview, then apply, to create it on Spotify.")
+
+
+@app.command(name="requests")
+def requests_command(
+    forget: str = typer.Option("", "--forget", help="Stop keeping this one (by key) up to date."),
+) -> None:
+    """List the playlists you asked for, or forget one."""
+    with friendly_errors():
+        saved = recipe.load_requests(requests_path())
+        if forget:
+            if forget not in {r.key for r in saved}:
+                raise NotReady(f"No request with key {forget}. Run: cratekeeper requests")
+            recipe.save_requests(requests_path(), [r for r in saved if r.key != forget])
+            console.print("Forgotten. The playlist stays on Spotify but no longer updates.")
+            return
+        if not saved:
+            console.print('None yet. Try: cratekeeper ask "chill acoustic songs for Sunday"')
+        for rule in saved:
+            console.print(f"[bold]{rule.name}[/]  [dim]{rule.key}[/]")
+            for line in ask.describe(rule):
+                console.print(f"  {line}", highlight=False)
 
 
 @app.command()
@@ -167,7 +236,7 @@ def _plan(conn: sqlite3.Connection, api: Spotify, path: Path, force: bool) -> li
     if not sync.is_complete(conn):
         raise NotReady("The library copy is missing or incomplete. Run: cratekeeper sync")
     songs = library.load_songs(conn)
-    wanted = recipe.build(recipe.load(path), songs, library.has_history(conn))
+    wanted = recipe.build(load_recipe(path), songs, library.has_history(conn))
     changes = planner.plan(conn, api, wanted, force)
     table = Table("Playlist", "Action", "Songs", "Added", "Removed")
     for c in changes:

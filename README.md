@@ -11,10 +11,11 @@ Sorts your Spotify library into playlists and keeps them up to date. It runs on 
 - Genre playlists, broad (Hip-Hop, House) and detailed (Pop Rap, Progressive House).
 - Mood playlists: Hype, Feel good, Chill, Melancholy, Dark and intense, Late night, Focus, Workout.
 - Forgotten favourites, and songs you usually skip.
+- Playlists from a plain-English request, such as `ask "sad bollywood from the 90s"`. A model on your computer writes the rule and sees only your words.
 - Your own rules, in a small [recipe](src/cratekeeper/recipes/default.yaml) file you can share.
 - A preview before every change, and undo after it.
 
-**Planned:** a web app, and playlists from a plain-English request. See the [roadmap](docs/ROADMAP.md).
+**Planned:** a web app. See the [roadmap](docs/ROADMAP.md).
 
 Login, sync and preview have run on a real account. The first real apply created four Top playlists. Undo has only been tested against a simulated Spotify.
 

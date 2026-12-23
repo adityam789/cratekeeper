@@ -10,6 +10,8 @@ flowchart LR
   I --> D
   D --> L[library: one row per song]
   R[Recipe YAML] --> B[recipe: wanted playlists]
+  U[Your request] --> M[local model, Ollama] -->|rule only| Q[requests.yaml]
+  Q --> B
   L --> B
   B --> P[planner: compare]
   S -->|current playlists| P
@@ -28,6 +30,7 @@ The flow is one-way: read, decide, compare, then write. Only the executor writes
 - **Recipes are data, not code.** Opening someone else's recipe can't run anything. The planned language model will write recipes, so its output gets the same checks.
 - **Open data is keyed by ISRC.** Genre and mood rows aren't Spotify content, so they don't expire with it, and they survive a resync.
 - **Web lookups without AI.** Wikipedia infoboxes list genres in a fixed field, so a parser reads them. That keeps Spotify data away from any model.
+- **The model writes rules, not playlists.** For `ask`, a local model turns the user's sentence into a recipe rule. It sees the sentence and the field list, nothing from Spotify, so Spotify's ban on feeding its content to AI holds. The rule is checked like any recipe, then matched against the library here.
 - **Own playlists only.** The `managed` table lists the playlists the app created. It never writes to anything else.
 
 ## Limits set by Spotify (checked December 2026)

@@ -10,6 +10,8 @@
 - [x] **Fill every song:** 98.9% have a genre and 98.8% a mood, from Deezer, the same artist, or sound
 - [x] **Genre, style and mood playlists live:** 34 created on a real account
 - [ ] **Hand check, round 2 (optional):** 100 guessed songs
-- [ ] **5. Web app and requests:** browse and preview in a browser, plain-English requests through a local model, more playlist ideas
+- [x] **5a. Plain-English requests:** `ask` writes a rule with a local model; saved requests join every apply
+- [ ] **5b. Web app:** browse, ask, preview and apply in a browser
+- [ ] **5c. More playlist ideas:** decades, recently saved, and others
 - [ ] **6. Local audio model:** optional, for songs with no open data, if the preview clips' terms allow it
 - [ ] **7. Website (phase 2):** visitors sort their own library. Spotify limits small apps to a few users, so each visitor would bring their own app ID, or the project would need Spotify's Business tier

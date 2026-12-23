@@ -27,6 +27,8 @@ Importing the same file twice is safe.
 | `import-history PATH` | Adds plays from Spotify's export |
 | `enrich [--wikipedia]` | Fetches genres and moods from free public sources. Resumes if stopped |
 | `review` | Writes 100 songs to check by hand; `--filled` picks songs whose genre or mood was guessed; `--score` scores your answers |
+| `ask "REQUEST"` | Turns a request in your own words into a playlist rule, shows it and the matching songs, and asks before keeping it. Needs [Ollama](#ask-in-your-own-words) |
+| `requests` | Lists the playlists you asked for; `--forget KEY` stops updating one |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |
 | `apply` | Shows the same preview, asks, then writes |
@@ -68,6 +70,27 @@ A `genres` entry makes one playlist per genre with at least `min_songs` songs. A
 Other fields: `plays`, `starts`, `skip_rate` (0 to 1), `days_since_played`, `days_since_added`, `release_year`, `minutes`, `top_rank`. The first four need your play history. A play counts after 30 seconds.
 
 Changing `name` does not yet rename a playlist that already exists on Spotify.
+
+### Ask in your own words
+
+`ask` needs [Ollama](https://ollama.com) running on your computer and one model:
+
+```bash
+ollama pull qwen2.5:7b-instruct
+uv run cratekeeper ask "calm songs with no vocals to study"
+```
+
+The model gets your sentence and the list of fields and moods. It never sees your songs, artists or plays. It answers with a rule, which Cratekeeper checks and shows you before saving. If the rule matches fewer than 10 songs, the least telling sound limits are dropped and the output says which. Saved requests live in `~/.cratekeeper/requests.yaml`; `preview` and `apply` include them, named "Mix · ...".
+
+To use another model, set `CRATEKEEPER_MODEL`. A request takes 5 to 30 seconds on a laptop.
+
+In a recipe, `genre` also accepts broad family names, a list means any of them, and `exclude: true` turns it around:
+
+```yaml
+      - {field: genre, has: ["trap", "Desi"]}
+      - {field: genre, has: "dubstep", exclude: true}
+      - {field: mood, has: ["Chill", "Focus"]}   # the moods defined in the recipe
+```
 
 ## 5. Where genres and moods come from
 
