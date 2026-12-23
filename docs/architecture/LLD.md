@@ -19,6 +19,7 @@
 | `enrich/vocab.py` | Genre list, broad families, display names |
 | `tags.py` | Picks each song's genres from the stored tags |
 | `ask.py` | Request to rule through Ollama, checks, loosening |
+| `web.py`, `web.html` | Browser app: JSON API and one page |
 | `review.py` | Hand-check sample and scoring |
 | `cli.py` | Commands |
 
@@ -102,6 +103,23 @@ If step 4 stops half way, the playlist no longer matches "last written". The nex
 4. Saved rules go to `requests.yaml`. `cli.load_recipe` appends them to the recipe; a key the recipe already uses is skipped.
 
 `recipe.build` first gives each song its moods from the recipe's `moods` entry, or the default recipe's, so a `{field: mood}` condition works in any recipe.
+
+## Browser app
+
+`cratekeeper web` runs Uvicorn on 127.0.0.1 (port 8900). `web.create_app(Deps, port)` takes the same factories the CLI uses, so tests pass fakes.
+
+| Route | Does |
+|---|---|
+| `GET /` | The page, with this run's token written in |
+| `GET /api/status` | Counts, sync and history state, model name |
+| `GET /api/songs` | Every song with genres and moods, plus family and mood counts |
+| `POST /api/ask` | Request to checked, loosened rule; match count and 12 sample songs |
+| `GET/POST/DELETE /api/requests` | List, keep (key must start `ask-`), forget |
+| `POST /api/preview` | Plans against Spotify, stores the plan under a random ID for 10 minutes |
+| `POST /api/apply` | Applies that stored plan once; an old or reused ID gets 409 |
+| `POST /api/undo` | Reverses the latest apply |
+
+A middleware refuses any Host other than `127.0.0.1:PORT` or `localhost:PORT`, and any `/api/` call without the `X-Cratekeeper` token. Song names reach the page only through `textContent`-safe escaping.
 
 ## Errors
 

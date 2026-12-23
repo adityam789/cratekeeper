@@ -15,7 +15,7 @@ Sorts your Spotify library into playlists and keeps them up to date. It runs on 
 - Your own rules, in a small [recipe](src/cratekeeper/recipes/default.yaml) file you can share.
 - A preview before every change, and undo after it.
 
-**Planned:** a web app. See the [roadmap](docs/ROADMAP.md).
+- A browser app: `cratekeeper web` to browse your songs by genre and mood, ask, preview, apply and undo. See the [roadmap](docs/ROADMAP.md).
 
 Login, sync and preview have run on a real account. The first real apply created four Top playlists. Undo has only been tested against a simulated Spotify.
 
@@ -32,6 +32,7 @@ uv run cratekeeper sync
 uv run cratekeeper enrich --wikipedia   # genres and moods, a few minutes
 uv run cratekeeper preview        # changes nothing
 uv run cratekeeper apply
+uv run cratekeeper web           # or do it all in the browser
 ```
 
 ## What it will and won't touch

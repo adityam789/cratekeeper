@@ -216,6 +216,27 @@ def requests_command(
 
 
 @app.command()
+def web(
+    port: int = typer.Option(8900, help="Port on 127.0.0.1."),
+    open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the browser."),
+) -> None:
+    """Browse, ask, preview and apply in your browser. Only this computer can reach it."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from . import web as web_app
+
+    deps = web_app.Deps(open_db, make_api, make_model, requests_path)
+    url = f"http://127.0.0.1:{port}/"
+    console.print(f"Cratekeeper is at {url}  (Ctrl+C to stop)")
+    if open_browser:
+        threading.Timer(1.0, webbrowser.open, [url]).start()
+    uvicorn.run(web_app.create_app(deps, port), host="127.0.0.1", port=port, log_level="warning")
+
+
+@app.command()
 def status() -> None:
     """Show what is stored and what to do next."""
     conn = open_db()
