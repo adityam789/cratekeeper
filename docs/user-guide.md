@@ -29,6 +29,7 @@ Importing the same file twice is safe.
 | `review` | Writes 100 songs to check by hand; `--filled` picks songs whose genre or mood was guessed; `--score` scores your answers |
 | `ask "REQUEST"` | Turns a request in your own words into a playlist rule, shows it and the matching songs, and asks before keeping it. Needs [Ollama](#ask-in-your-own-words) |
 | `requests` | Lists the playlists you asked for; `--forget KEY` stops updating one |
+| `web [--port 8900]` | Opens the browser app: Library, Ask and Playlists tabs. Only this computer can reach it |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |
 | `apply` | Shows the same preview, asks, then writes |

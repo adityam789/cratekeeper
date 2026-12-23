@@ -31,6 +31,7 @@ The flow is one-way: read, decide, compare, then write. Only the executor writes
 - **Open data is keyed by ISRC.** Genre and mood rows aren't Spotify content, so they don't expire with it, and they survive a resync.
 - **Web lookups without AI.** Wikipedia infoboxes list genres in a fixed field, so a parser reads them. That keeps Spotify data away from any model.
 - **The model writes rules, not playlists.** For `ask`, a local model turns the user's sentence into a recipe rule. It sees the sentence and the field list, nothing from Spotify, so Spotify's ban on feeding its content to AI holds. The rule is checked like any recipe, then matched against the library here.
+- **Browser app on 127.0.0.1.** `web.py` is a thin FastAPI layer over the same modules as the CLI. It checks the Host header (against DNS rebinding) and a per-start token on every API call (against other sites' pages), and applies only the exact preview the user saw.
 - **Own playlists only.** The `managed` table lists the playlists the app created. It never writes to anything else.
 
 ## Limits set by Spotify (checked December 2026)

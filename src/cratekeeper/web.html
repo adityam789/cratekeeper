@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cratekeeper</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1640);--ink:light-dark(#101a4a,#f3f5ff);--mute:light-dark(#4a5585,#aab4dd);--soft:light-dark(#e6ebff,#17245e);--blue:#2340d9;--sun:#ffd22e;--line:light-dark(#c9d1f5,#2c3a7a);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--blue);color:#fff;padding:18px max(4vw,16px) 0}
+header .top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;max-width:1200px;margin:auto}
+h1{font-size:24px;margin:0}h2{font-size:20px;margin:0 0 10px}h3{font-size:16px;margin:0}
+#status{opacity:.85;font-size:14px}
+nav{display:flex;gap:4px;max-width:1200px;margin:14px auto 0}
+nav button{background:none;border:0;color:#fff;font:600 15px system-ui;padding:10px 16px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1200px;margin:auto;padding:22px max(4vw,16px) 60px}
+section[hidden]{display:none}
+input[type=search],textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+button.go{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px 18px;font:600 15px system-ui;cursor:pointer}
+button.go.sun{background:var(--sun);color:#101a4a}
+button.go:disabled{opacity:.5;cursor:wait}
+button.plain{background:none;border:1.5px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 14px;font:600 14px system-ui;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border:1.5px solid var(--line);background:none;color:var(--ink);border-radius:99px;padding:4px 11px;font:13px system-ui;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.65;margin-left:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1.5px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;background:var(--soft);border-radius:6px;padding:0 6px;margin:1px 2px 1px 0;font-size:12.5px}
+.guess{opacity:.6;font-style:italic}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin:14px 0}
+.card ul{margin:6px 0;padding-left:20px}
+.note{color:var(--mute);font-size:14px}
+.err{color:var(--bad);font-weight:600}
+.name{font:700 18px system-ui;border:0;border-bottom:1.5px dashed var(--line);background:none;color:var(--ink);padding:2px 0;width:min(100%,420px)}
+.wrap{overflow-x:auto}
+</style></head><body>
+<header><div class="top"><h1>Cratekeeper</h1><span id="status">Loading…</span></div>
+<nav role="tablist">
+<button role="tab" aria-selected="true" data-tab="library">Library</button>
+<button role="tab" aria-selected="false" data-tab="ask">Ask</button>
+<button role="tab" aria-selected="false" data-tab="playlists">Playlists</button>
+</nav></header>
+<main>
+
+<section id="library">
+<input type="search" id="q" placeholder="Search songs or artists" aria-label="Search songs or artists">
+<div class="chips" id="families" aria-label="Genre"></div>
+<div class="chips" id="moods" aria-label="Mood"></div>
+<p class="note" id="count"></p>
+<div class="wrap"><table><thead><tr><th>#</th><th>Song</th><th>Artist</th><th>Year</th><th>Genres</th><th>Moods</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="row"><button class="plain" id="more" hidden>Show more</button></div>
+<p class="note">Italic tags were guessed from the same artist or from how the song sounds.</p>
+</section>
+
+<section id="ask" hidden>
+<h2>Describe a playlist</h2>
+<p class="note">The model on this computer gets only your words, never your songs. You check its rule before anything is kept.</p>
+<textarea id="text" placeholder="sad bollywood songs from the 90s"></textarea>
+<div class="chips" id="examples"></div>
+<div class="row"><button class="go" id="askgo">Ask</button><span class="note" id="askstate"></span></div>
+<div id="draft"></div>
+</section>
+
+<section id="playlists" hidden>
+<h2>Your requests</h2>
+<div id="reqs"></div>
+<h2 style="margin-top:28px">Update Spotify</h2>
+<p class="note">Preview changes nothing. Apply asks first and only touches playlists Cratekeeper made.</p>
+<div class="row"><button class="go" id="preview">Preview</button>
+<label><input type="checkbox" id="force"> Also rebuild playlists I edited or deleted</label></div>
+<div id="plan"></div>
+<div class="row"><button class="plain" id="undo">Undo the latest apply</button><span id="undostate" class="note"></span></div>
+</section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, {method, headers: {"X-Cratekeeper": TOKEN, "Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || data.detail || r.statusText);
+  return data;
+}
+async function busy(button, work) {
+  button.disabled = true;
+  try { return await work(); } finally { button.disabled = false; }
+}
+
+// Tabs
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== b.dataset.tab);
+  if (b.dataset.tab === "playlists") loadRequests();
+});
+
+// Status
+api("/api/status").then(s => {
+  const parts = [`${s.songs.toLocaleString()} songs`, `${s.managed} playlists kept up to date`,
+    s.history ? `${s.plays.toLocaleString()} plays imported` : "no play history yet"];
+  if (!s.synced) parts.push("library not synced: run cratekeeper sync");
+  $("status").textContent = parts.join(" · ");
+}).catch(e => $("status").textContent = e.message);
+
+// Library
+let all = [], shown = 200, family = null, mood = null;
+function chips(el, items, get, set) {
+  el.innerHTML = items.map(([n, c]) => `<button class="chip" aria-pressed="false" data-n="${esc(n)}">${esc(n)}<small>${c}</small></button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => {
+    const on = get() !== b.dataset.n;
+    set(on ? b.dataset.n : null);
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", on && x === b));
+    shown = 200; render();
+  });
+}
+function tags(list, guessed) { return list.map(t => `<span class="tag${guessed ? " guess" : ""}">${esc(t)}</span>`).join(""); }
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const hits = all.filter(s => (!family || s.families.includes(family)) && (!mood || s.moods.includes(mood)) &&
+    (!q || s.name.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)));
+  $("count").textContent = `${hits.length.toLocaleString()} songs`;
+  $("rows").innerHTML = hits.slice(0, shown).map(s => `<tr><td class="n">${s.rank ?? ""}</td><td>${esc(s.name)}</td><td>${esc(s.artist)}</td><td class="n">${s.year ?? ""}</td><td>${tags(s.genres.length ? s.genres : s.families, s.guessed)}</td><td>${tags(s.moods, s.guessed)}</td></tr>`).join("");
+  $("more").hidden = hits.length <= shown;
+}
+$("q").oninput = () => { shown = 200; render(); };
+$("more").onclick = () => { shown += 400; render(); };
+api("/api/songs").then(d => {
+  all = d.songs;
+  chips($("families"), d.families, () => family, v => family = v);
+  chips($("moods"), d.moods, () => mood, v => mood = v);
+  render();
+}).catch(e => $("count").innerHTML = `<span class="err">${esc(e.message)}</span>`);
+
+// Ask
+const EXAMPLES = ["sad bollywood songs from the 90s", "calm songs with no vocals to study", "upbeat 2010s pop for a road trip", "high energy edm but no dubstep", "songs I saved in the last month"];
+$("examples").innerHTML = EXAMPLES.map(e => `<button class="chip">${esc(e)}</button>`).join("");
+$("examples").querySelectorAll("button").forEach(b => b.onclick = () => { $("text").value = b.textContent; $("askgo").click(); });
+$("text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("askgo").click(); } };
+$("askgo").onclick = () => busy($("askgo"), async () => {
+  $("askstate").textContent = "Thinking… 5 to 30 seconds";
+  $("draft").innerHTML = "";
+  try {
+    const d = await api("/api/ask", "POST", {text: $("text").value});
+    $("askstate").textContent = "";
+    showDraft(d);
+  } catch (e) { $("askstate").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+});
+function showDraft(d) {
+  const prefix = "Mix · ";
+  $("draft").innerHTML = `<div class="card">
+    <label class="note" for="dname">Name</label><br>${esc(prefix)}<input class="name" id="dname" value="${esc(d.rule.name.replace(prefix, ""))}">
+    <ul>${d.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+    ${d.notes.map(n => `<p class="note">${esc(n)}</p>`).join("")}
+    <p><b>${d.count}</b> of your songs match today.</p>
+    ${d.count ? `<div class="wrap"><table><tbody>${d.sample.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.artist)}</td><td>${tags(s.moods)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="row"><button class="go sun" id="keep">Keep this playlist</button><span class="note" id="keepstate"></span></div>` : ""}</div>`;
+  if (!d.count) return;
+  $("keep").onclick = () => busy($("keep"), async () => {
+    const name = $("dname").value.trim();
+    const rule = {...d.rule, name: prefix + (name || "My mix")};
+    try {
+      await api("/api/requests", "POST", rule);
+      $("keepstate").textContent = "Kept. It is created on Spotify at your next apply, under Playlists.";
+      $("keep").remove();
+    } catch (e) { $("keepstate").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  });
+}
+
+// Playlists
+async function loadRequests() {
+  try {
+    const list = await api("/api/requests");
+    $("reqs").innerHTML = list.length ? list.map(r => `<div class="card"><div class="row" style="margin:0;justify-content:space-between"><h3>${esc(r.name)}</h3><button class="plain" data-key="${esc(r.key)}">Forget</button></div><ul>${r.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`).join("")
+      : `<p class="note">None yet. Use the Ask tab.</p>`;
+    $("reqs").querySelectorAll("button[data-key]").forEach(b => b.onclick = async () => {
+      if (!confirm("Stop updating this playlist? It stays on Spotify.")) return;
+      await api(`/api/requests/${encodeURIComponent(b.dataset.key)}`, "DELETE");
+      loadRequests();
+    });
+  } catch (e) { $("reqs").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+const ACTIVE = new Set(["create", "update"]);
+$("preview").onclick = () => busy($("preview"), async () => {
+  $("plan").innerHTML = `<p class="note">Comparing with Spotify…</p>`;
+  try {
+    const p = await api("/api/preview", "POST", {force: $("force").checked});
+    const todo = p.changes.filter(c => ACTIVE.has(c.action));
+    const rows = [...todo, ...p.changes.filter(c => !ACTIVE.has(c.action))];
+    $("plan").innerHTML = `<div class="wrap"><table><thead><tr><th>Playlist</th><th>Action</th><th>Songs</th><th>Added</th><th>Removed</th></tr></thead><tbody>
+      ${rows.map(c => `<tr><td>${esc(c.name)}</td><td>${ACTIVE.has(c.action) ? `<b>${esc(c.action)}</b>` : esc(c.action)}</td><td class="n">${c.songs}</td><td class="n">+${c.added}</td><td class="n">−${c.removed}</td></tr>`).join("")}</tbody></table></div>
+      <div class="row">${todo.length ? `<button class="go sun" id="apply">Apply ${todo.length} change${todo.length > 1 ? "s" : ""}</button>` : `<span class="note">Nothing to do.</span>`}<span id="applystate" class="note"></span></div>`;
+    if (!todo.length) return;
+    $("apply").onclick = () => {
+      if (!confirm(`Change ${todo.length} playlist${todo.length > 1 ? "s" : ""} on Spotify?`)) return;
+      busy($("apply"), async () => {
+        $("applystate").textContent = "Writing to Spotify…";
+        try {
+          const r = await api("/api/apply", "POST", {plan: p.plan});
+          $("applystate").textContent = `Updated ${r.updated} playlists.`;
+          $("apply").remove();
+        } catch (e) { $("applystate").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+      });
+    };
+  } catch (e) { $("plan").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+});
+$("undo").onclick = () => {
+  if (!confirm("Reverse the latest apply on Spotify? Playlists you edited since are left alone.")) return;
+  busy($("undo"), async () => {
+    try {
+      const r = await api("/api/undo", "POST");
+      $("undostate").textContent = r.reversed ? `Reversed ${r.reversed} changes.` : "Nothing to undo.";
+    } catch (e) { $("undostate").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  });
+};
+</script></body></html>
