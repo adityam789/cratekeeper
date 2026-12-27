@@ -106,6 +106,17 @@ MIGRATIONS = [
     -- unchanged, the playlist still holds last_uris and need not be read again.
     ALTER TABLE managed ADD COLUMN snapshot TEXT;
     """,
+    """
+    -- Audio fingerprints from Deezer's 30-second previews, keyed by ISRC like other
+    -- open data. The audio itself is never stored.
+    CREATE TABLE audio (
+        isrc TEXT PRIMARY KEY,
+        model TEXT NOT NULL,         -- the embedding model, e.g. laion/larger_clap_music
+        embedding BLOB NOT NULL,     -- float32 vector
+        bpm REAL,                    -- Deezer's tempo, when it has one
+        at REAL NOT NULL
+    );
+    """,
 ]
 
 
