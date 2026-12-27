@@ -2,7 +2,7 @@
 
 | Status | Date |
 |---|---|
-| Accepted | 2026-12-27 |
+| Shelved | 2026-12-27 |
 
 ## Context
 
@@ -21,3 +21,7 @@ The public dataset can be larger than one library and carries no personal data. 
 Publish the owner's library (rejected: Spotify terms, personal data). CC0 without genres (rejected by the owner: less useful). ReccoBeats catalogue values (rejected: derived from Spotify). Genre labels only (kept as the fallback if preview analysis stopped working).
 
 On 20 songs, preview-analysis values correlated with the catalogue values at 0.87 (energy), 0.87 (valence) and 0.95 (danceability), so the labels carry over well.
+
+## Status note (2026-12-27)
+
+Shelved. The fingerprint model failed on the library ([ADR 0011](0011-audio-fingerprints.md)), and CLAP fingerprints are the wrong input for predicting mood. The builder code stays in the repo, but no full build or release is planned until a better input is chosen.

@@ -1,5 +1,7 @@
 # Datasets
 
+**Shelved (2026-12-27).** The builder works, but no release is planned: CLAP fingerprints did not predict mood on the reference library ([ADR 0011](../docs/adr/0011-audio-fingerprints.md)). See [ADR 0010](../docs/adr/0010-dataset-sources.md).
+
 Two datasets are built from this repo, and they are kept apart on purpose ([ADR 0010](../docs/adr/0010-dataset-sources.md)).
 
 | Dataset | Songs | Published | Built by |
