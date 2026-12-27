@@ -1,5 +1,7 @@
 # Training
 
+**Shelved (2026-12-27)** along with the [open dataset](../datasets/README.md).
+
 Baselines for the [open dataset](../datasets/open/README.md). They are kept separate from the app: the app fits a small model per library at runtime ([ADR 0011](../docs/adr/0011-audio-fingerprints.md)), and nothing here runs inside it.
 
 ```sh
