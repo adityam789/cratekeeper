@@ -50,7 +50,7 @@ def test_reads_a_zip_and_ignores_other_files(conn, tmp_path):
 
 def test_rejects_the_wrong_export(conn, tmp_path):
     with pytest.raises(HistoryError):
-        import_history(conn, export(tmp_path, [{"endTime": "x", "msPlayed": 1}]))
+        import_history(conn, export(tmp_path, [{"played": "x"}]))
     with pytest.raises(HistoryError):
         import_history(conn, tmp_path / "missing")
     assert conn.execute("SELECT count(*) FROM plays").fetchone()[0] == 0
@@ -79,3 +79,49 @@ def test_uses_spotifys_ranking_until_history_arrives(conn, api, spotify):
     sync(conn, api)
     ranks = {s.name: s.top_rank for s in load_songs(conn, NOW)}
     assert ranks == {"Song 2": 1, "Song 1": 2}
+
+
+def basic(n, end="2025-01-05 10:00", ms=200_000):
+    return {"endTime": end, "artistName": "Artist", "trackName": f"Song {n}", "msPlayed": ms}
+
+
+def test_account_data_matches_by_name_and_counts_short_plays_as_skips(conn, api, spotify, tmp_path):
+    spotify.liked = [track(1), track(2)]
+    sync(conn, api)
+    folder = tmp_path / "Spotify Account Data"
+    folder.mkdir()
+    rows = [basic(1, "2025-01-05 10:00"), basic(1, "2025-01-06 10:00"), basic(2, ms=5_000)]
+    (folder / "StreamingHistory_music_0.json").write_text(json.dumps(rows))
+    (folder / "Payments.json").write_text("{}")  # never read
+    assert import_history(conn, folder) == 3
+    assert import_history(conn, folder) == 0
+    songs = {s.name: s for s in load_songs(conn, NOW)}
+    assert (songs["Song 1"].plays, songs["Song 1"].top_rank) == (2, 1)
+    assert (songs["Song 2"].plays, songs["Song 2"].skip_rate) == (0, 1.0)
+
+
+def test_extended_history_replaces_account_data_where_they_overlap(conn, tmp_path):
+    (tmp_path / "StreamingHistory_music_0.json").write_text(
+        json.dumps([basic(1, "2025-01-01 00:00"), basic(1, "2025-03-01 00:00")])
+    )
+    import_history(conn, tmp_path / "StreamingHistory_music_0.json")
+    import_history(conn, export(tmp_path, [play(1, ts=at(1)), play(1, ts=at(20))]))
+    kinds = conn.execute("SELECT track_id LIKE '~%', count(*) FROM plays GROUP BY 1").fetchall()
+    assert [tuple(r) for r in kinds] == [(0, 2), (1, 1)]  # March is kept, January replaced
+    # Account data inside the extended range is not added again.
+    import_history(conn, tmp_path / "StreamingHistory_music_0.json")
+    assert conn.execute("SELECT count(*) FROM plays").fetchone()[0] == 3
+
+
+def test_unchanged_files_are_not_read_again_and_new_downloads_add_only_new_plays(conn, tmp_path):
+    path = tmp_path / "StreamingHistory_music_0.json"
+    path.write_text(json.dumps([basic(1, "2025-01-01 00:00")]))
+    assert import_history(conn, path) == 1
+    assert import_history(conn, path) == 0
+    assert (
+        conn.execute("SELECT count(*) FROM meta WHERE key LIKE 'history_file:%'").fetchone()[0] == 1
+    )
+    # A later download repeats last year's plays and adds the newest.
+    path.write_text(json.dumps([basic(1, "2025-01-01 00:00"), basic(1, "2025-02-01 00:00")]))
+    assert import_history(conn, path) == 1
+    assert conn.execute("SELECT count(*) FROM plays").fetchone()[0] == 2

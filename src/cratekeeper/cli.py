@@ -10,7 +10,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import ask, config, db, executor, history, library, planner, recipe, review, sync
+from . import ask, config, db, executor, history, library, planner, recipe, refresh, review, sync
 from .enrich import pipeline
 from .enrich.http import Polite, SourceError
 from .spotify import auth
@@ -19,6 +19,9 @@ from .spotify.client import Spotify, SpotifyError
 app = typer.Typer(no_args_is_help=True, help="Keeps your Spotify playlists organised.")
 console = Console()
 RecipeOption = typer.Option(recipe.DEFAULT, "--recipe", help="Recipe file to use.")
+HistoryOption = typer.Option(
+    None, "--history", help="History export folder or zip. Remembered for next time."
+)
 ForceOption = typer.Option(False, "--force", help="Also rebuild playlists you edited or deleted.")
 
 
@@ -261,13 +264,51 @@ def _plan(conn: sqlite3.Connection, api: Spotify, path: Path, force: bool) -> li
     changes = planner.plan(conn, api, wanted, force)
     table = Table("Playlist", "Action", "Songs", "Added", "Removed")
     for c in changes:
-        table.add_row(c.wanted.name, c.action, str(len(c.uris)), f"+{c.added}", f"-{c.removed}")
+        table.add_row(c.wanted.name, c.label, str(len(c.uris)), f"+{c.added}", f"-{c.removed}")
     console.print(table)
     if not library.has_history(conn):
         console.print(
             "No play history yet, so ranks come from Spotify's own top songs (about a year)."
         )
     return changes
+
+
+@app.command(name="refresh")
+def refresh_command(
+    history_path: Path | None = HistoryOption,
+    lookups: bool = typer.Option(True, "--lookups/--no-lookups", help="Look up new songs."),
+    path: Path = RecipeOption,
+    force: bool = ForceOption,
+    yes: bool = typer.Option(False, "--yes", help="Do not ask before writing."),
+) -> None:
+    """Catch up after you add or play music: sync, history, lookups, then apply."""
+    with friendly_errors():
+        conn, api = open_db(), make_api()
+        before = refresh.State.read(conn)
+        with console.status("Reading your library") as status:
+            sync.sync(conn, api, lambda label, n, total: status.update(f"{label}: {n} of {total}"))
+        export = refresh.history_path(conn, history_path)
+        if export is not None:
+            if export.exists():
+                history.import_history(conn, export)
+            else:
+                console.print(f"[yellow]History export not found at {export}; skipped.[/]")
+        if lookups:
+            with console.status("Looking up new songs") as status:
+                web = Polite(httpx.Client(timeout=60, follow_redirects=True))
+                pipeline.run(
+                    conn, web, False, lambda src, n, total: status.update(f"{src}: {n} of {total}")
+                )
+        for line in refresh.compare(conn, before).lines():
+            console.print(line)
+        changes = _plan(conn, api, path, force)
+        if not any(c.action in (planner.Action.CREATE, planner.Action.REPLACE) for c in changes):
+            console.print("Playlists are already up to date.")
+            return
+        if not yes:
+            typer.confirm("Make these changes on Spotify?", abort=True)
+        count = executor.apply(conn, api, changes, console.print)
+    console.print(f"Updated {count} playlists. To reverse this: cratekeeper undo")
 
 
 @app.command()

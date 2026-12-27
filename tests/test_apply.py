@@ -41,7 +41,7 @@ def test_create_update_then_settle(conn, api, spotify):
 
 def test_user_edits_are_left_alone_unless_forced(conn, api, spotify):
     run(conn, api, want(1, 2))
-    spotify.playlists["new0"]["items"].append(track(9))
+    spotify.user_edit("new0", track(9))
     assert run(conn, api, want(3)) is Action.EDITED
     assert spotify.uris("new0") == uris(1, 2, 9)
     assert run(conn, api, want(3), force=True) is Action.REPLACE
@@ -89,6 +89,15 @@ def test_other_playlists_are_never_written(conn, api, spotify):
 def test_undo_leaves_later_edits_alone(conn, api, spotify):
     run(conn, api, want(1, 2))
     run(conn, api, want(3))
-    spotify.playlists["new0"]["items"].append(track(9))
+    spotify.user_edit("new0", track(9))
     executor.undo(conn, api)
     assert spotify.uris("new0") == uris(3, 9)
+
+
+def test_unchanged_playlists_are_not_read_back(conn, api, spotify):
+    run(conn, api, want(1, 2))
+    spotify.log.clear()
+    assert plan(conn, api, want(1, 2))[0].action is Action.KEEP
+    assert ("GET", "/playlists/new0/items") not in spotify.log
+    spotify.user_edit("new0", track(9))  # a new snapshot means it is read again
+    assert plan(conn, api, want(1, 2))[0].action is Action.EDITED

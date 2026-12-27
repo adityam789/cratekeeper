@@ -96,6 +96,11 @@ class FakeSpotify:
         playlist["snapshot_id"] = f"s{time.time_ns()}"
         return httpx.Response(200, json={"snapshot_id": playlist["snapshot_id"]})
 
+    def user_edit(self, pid, *tracks):
+        """The user adds songs in the app; Spotify gives the playlist a new snapshot."""
+        self.playlists[pid]["items"] += list(tracks)
+        self.playlists[pid]["snapshot_id"] = f"u{time.time_ns()}"
+
     @staticmethod
     def paged(q, rows, strip=False):
         offset, limit = int(q["offset"]), int(q["limit"])

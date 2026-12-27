@@ -113,11 +113,14 @@ class Spotify:
         playlist_id: str = self.request("POST", "/me/playlists", json=body)["id"]
         return playlist_id
 
-    def replace_items(self, playlist_id: str, uris: list[str]) -> None:
+    def replace_items(self, playlist_id: str, uris: list[str]) -> str | None:
+        """Returns the playlist's snapshot ID after the last write."""
         path = f"/playlists/{playlist_id}/items"
-        self.request("PUT", path, json={"uris": uris[:WRITE_BATCH]})
+        answer = self.request("PUT", path, json={"uris": uris[:WRITE_BATCH]})
         for start in range(WRITE_BATCH, len(uris), WRITE_BATCH):
-            self.request("POST", path, json={"uris": uris[start : start + WRITE_BATCH]})
+            answer = self.request("POST", path, json={"uris": uris[start : start + WRITE_BATCH]})
+        snapshot = (answer or {}).get("snapshot_id")
+        return snapshot if isinstance(snapshot, str) else None
 
     def remove_playlist(self, playlist_id: str) -> None:
         """Takes the playlist out of the user's library, as deleting it in the app does."""

@@ -33,6 +33,7 @@ uv run cratekeeper sync
 uv run cratekeeper enrich --wikipedia   # genres and moods, a few minutes
 uv run cratekeeper preview        # changes nothing
 uv run cratekeeper apply
+uv run cratekeeper refresh --history "Spotify Account Data"   # later: just refresh
 uv run cratekeeper web           # or do it all in the browser
 ```
 

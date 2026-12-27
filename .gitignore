@@ -13,3 +13,8 @@ dist/
 token.json
 Streaming_History*.json
 my_spotify_data*.zip
+# Spotify's data exports: account data and extended streaming history
+Spotify Account Data*/
+Spotify Extended Streaming History*/
+StreamingHistory*.json
+my_spotify_data*
