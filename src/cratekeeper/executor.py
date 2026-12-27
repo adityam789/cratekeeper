@@ -16,7 +16,7 @@ Note = Callable[[str], None]
 def apply(
     db: sqlite3.Connection, api: Spotify, changes: list[Change], note: Note = lambda _: None
 ) -> int:
-    run_id, count = uuid.uuid4().hex, 0
+    run_id, count, written = uuid.uuid4().hex, 0, []
     for change in changes:
         if change.action not in (Action.CREATE, Action.REPLACE):
             continue
@@ -48,8 +48,22 @@ def apply(
         _remember_snapshot(db, key, api.replace_items(playlist_id, change.uris))
         db.execute("UPDATE journal SET status = 'done' WHERE id = ?", (entry,))
         count += 1
+        written.append(key)
         note(f"{change.wanted.name}: {len(change.uris)} songs")
+    if written:
+        _store_listed_snapshots(db, api, written)
     return count
+
+
+def _store_listed_snapshots(db: sqlite3.Connection, api: Spotify, keys: list[str]) -> None:
+    """Spotify's playlist list can show a later snapshot than a write's reply. Storing the
+    listed one now spares the next preview from reading every playlist just written."""
+    listed = {p["id"]: p.get("snapshot_id") for p in api.my_playlists()}
+    for key in keys:
+        row = db.execute("SELECT key, playlist_id, snapshot FROM managed WHERE key = ?", (key,))
+        row = row.fetchone()
+        if row and row["snapshot"] and listed.get(row["playlist_id"]):
+            _remember_snapshot(db, row["key"], listed[row["playlist_id"]])
 
 
 def undo(db: sqlite3.Connection, api: Spotify, note: Note = lambda _: None) -> int:

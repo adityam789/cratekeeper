@@ -39,12 +39,14 @@ Each source (Liked Songs or one playlist) has a `sync_state` row with the next o
 - Extended rows (`Streaming_History_Audio_*`) keep the track ID. Account data rows (`StreamingHistory_music_*`) get `~<song key>` as track ID, match by name, and count plays under 30 s as skips.
 - The `plays` primary key (ts, track_id, ms_played) makes every re-import idempotent. A file's SHA-256 goes into `meta`; a file seen before is not parsed.
 - Importing extended rows deletes account data rows in the same time range. Account data inside an extended range is not added.
+- API rows (`/me/player/recently-played`, 50 at most) get `@<track id>`, millisecond-free `played_at`, the track's full duration and no skip. Rows at or before the newest export play are not added. Importing an export deletes API rows inside its period, and any API row within 10 minutes of the same song in an export, because the two time one play slightly differently.
+- Precedence: extended > account data > API.
 
 ## Refresh
 
-`refresh` = sync, import the remembered export (`meta.history_path`), enrich (only due lookups), then the normal plan and apply. `refresh.State` (song keys, play count) is read before and after to print the change; `meta.last_refresh` holds the previous run's time.
+`refresh` = sync, import every remembered export (`meta.history_path`, a list), save recent plays, enrich (only due lookups), then the normal plan and apply. `refresh.State` (song keys, play count) is read before and after to print the change; `meta.last_refresh` holds the previous run's time.
 
-The planner trusts `managed.snapshot`: when Spotify lists the playlist with the snapshot stored after our last write, its contents are `last_uris` and it is not read. A snapshot is cleared before each write and stored after it succeeds. If Spotify reports a different snapshot but the contents still equal `last_uris`, the listed snapshot is stored, so the next run skips it.
+The planner trusts `managed.snapshot`: when Spotify lists the playlist with the snapshot stored after our last write, its contents are `last_uris` and it is not read. A snapshot is cleared before each write and stored after it succeeds. If Spotify reports a different snapshot but the contents still equal `last_uris`, the listed snapshot is stored, so the next run skips it. Spotify's list can show a later snapshot than a write's reply, so after an apply the executor stores the listed snapshot of each playlist it just wrote.
 
 ## Same song
 

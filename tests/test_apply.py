@@ -101,3 +101,15 @@ def test_unchanged_playlists_are_not_read_back(conn, api, spotify):
     assert ("GET", "/playlists/new0/items") not in spotify.log
     spotify.user_edit("new0", track(9))  # a new snapshot means it is read again
     assert plan(conn, api, want(1, 2))[0].action is Action.EDITED
+
+
+def test_after_apply_the_next_preview_reads_nothing_back(conn, api, spotify):
+    run(conn, api, want(1, 2))
+    other = [Wanted("other", "Other", want(5)[0].songs)]
+    executor.apply(conn, api, plan(conn, api, other))
+    spotify.user_edit("new0", track(9))
+    run(conn, api, [*other])  # writes nothing new; "Top" was edited by the user meanwhile
+    spotify.log.clear()
+    changes = plan(conn, api, [*want(1, 2), *other])
+    assert [c.action for c in changes] == [Action.EDITED, Action.KEEP]
+    assert ("GET", "/playlists/new1/items") not in spotify.log

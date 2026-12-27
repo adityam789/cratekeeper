@@ -14,5 +14,6 @@
 - [x] **5b. Web app:** browse, ask, preview and apply in a browser
 - [x] **5c. More playlist ideas:** decades and recently saved, in the default recipe
 - [x] **Play history and refresh:** account data export read (21,395 plays); `refresh` catches up with only new work; 45 playlists updated
+- [x] **Extended history and recent plays:** 163,851 plays since 2019; the API's last 50 plays fill the gaps between exports
 - [ ] **6. Local audio model:** optional, for songs with no open data, if the preview clips' terms allow it
 - [ ] **7. Website (phase 2):** visitors sort their own library. Spotify limits small apps to a few users, so each visitor would bring their own app ID, or the project would need Spotify's Business tier

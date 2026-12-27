@@ -14,13 +14,13 @@ from . import ask, config, db, executor, history, library, planner, recipe, refr
 from .enrich import pipeline
 from .enrich.http import Polite, SourceError
 from .spotify import auth
-from .spotify.client import Spotify, SpotifyError
+from .spotify.client import NotAllowed, Spotify, SpotifyError
 
 app = typer.Typer(no_args_is_help=True, help="Keeps your Spotify playlists organised.")
 console = Console()
 RecipeOption = typer.Option(recipe.DEFAULT, "--recipe", help="Recipe file to use.")
 HistoryOption = typer.Option(
-    None, "--history", help="History export folder or zip. Remembered for next time."
+    None, "--history", help="History export folder or zip. Each one given is remembered."
 )
 ForceOption = typer.Option(False, "--force", help="Also rebuild playlists you edited or deleted.")
 
@@ -287,12 +287,17 @@ def refresh_command(
         before = refresh.State.read(conn)
         with console.status("Reading your library") as status:
             sync.sync(conn, api, lambda label, n, total: status.update(f"{label}: {n} of {total}"))
-        export = refresh.history_path(conn, history_path)
-        if export is not None:
+        for export in refresh.history_paths(conn, history_path):
             if export.exists():
                 history.import_history(conn, export)
             else:
                 console.print(f"[yellow]History export not found at {export}; skipped.[/]")
+        try:
+            history.add_recent(conn, api.recently_played())
+        except NotAllowed:
+            console.print(
+                "[yellow]Recent plays need one more permission. Run: cratekeeper login[/]"
+            )
         if lookups:
             with console.status("Looking up new songs") as status:
                 web = Polite(httpx.Client(timeout=60, follow_redirects=True))
@@ -309,6 +314,24 @@ def refresh_command(
             typer.confirm("Make these changes on Spotify?", abort=True)
         count = executor.apply(conn, api, changes, console.print)
     console.print(f"Updated {count} playlists. To reverse this: cratekeeper undo")
+
+
+@app.command()
+def collect() -> None:
+    """Save your latest plays from Spotify (one request, no playlist changes).
+
+    Spotify only keeps the last 50, so running this every hour or two, for example
+    from a scheduler, keeps play counts complete between history exports.
+    """
+    with friendly_errors():
+        conn = open_db()
+        try:
+            added = history.add_recent(conn, make_api().recently_played())
+        except NotAllowed as error:
+            raise NotReady(
+                "Recent plays need one more permission. Run: cratekeeper login"
+            ) from error
+    console.print(f"Saved {added} new plays.")
 
 
 @app.command()
