@@ -1,19 +1,28 @@
 # Roadmap
 
-- [x] **1. Foundation:** package, storage, tests, CI
-- [x] **2. Login and sync:** PKCE, resumable library sync
-- [x] **3. Top playlists:** history import, recipes, preview, apply, undo
-- [x] **Read a real library:** login, sync and preview work on a 1,398-song library
-- [x] **Write to a real account:** four Top playlists created; a second preview showed no changes
-- [x] **4. Genre and mood:** on a 1,398-song library, 90% got genres and 82% got mood data
-- [x] **Hand check, round 1:** genres from song tags 94% right; labelled moods 90% right; empty values were the failures
-- [x] **Fill every song:** 98.9% have a genre and 98.8% a mood, from Deezer, the same artist, or sound
-- [x] **Genre, style and mood playlists live:** 34 created on a real account
-- [ ] **Hand check, round 2 (optional):** 100 guessed songs
-- [x] **5a. Plain-English requests:** `ask` writes a rule with a local model; saved requests join every apply
-- [x] **5b. Web app:** browse, ask, preview and apply in a browser
-- [x] **5c. More playlist ideas:** decades and recently saved, in the default recipe
-- [x] **Play history and refresh:** account data export read (21,395 plays); `refresh` catches up with only new work; 45 playlists updated
-- [x] **Extended history and recent plays:** 163,851 plays since 2019; the API's last 50 plays fill the gaps between exports
-- [ ] **6. Local audio model:** optional, for songs with no open data, if the preview clips' terms allow it
-- [ ] **7. Website (phase 2):** visitors sort their own library. Spotify limits small apps to a few users, so each visitor would bring their own app ID, or the project would need Spotify's Business tier
+Status as of 2026-12-27. Each item is one or more merged pull requests; see the [changelog](../CHANGELOG.md).
+
+## Phase 1: works for one listener
+
+| Step | Scope | Status |
+|---|---|---|
+| 1. Foundation | Package, storage, tests, CI on Ubuntu and macOS | Done (#1) |
+| 2. Login and sync | PKCE login, resumable library sync | Done (#2) |
+| 3. Top playlists | History import, recipes, preview, apply, undo | Done (#3), first real write (#6) |
+| 4. Genre and mood | Open-data tagging, gap filling, hand check round 1 (94% genres, 90% labelled moods) | Done (#7, #8), 34 playlists live (#9) |
+| 5. Requests and web app | `ask` with a local model (#10), browser app (#11), decades and Fresh (#12) | Done |
+| History and refresh | Account data, extended history, API recent plays; incremental `refresh` (3 s when nothing changed) | Done (#12, #13) |
+| 6. Audio model and dataset | Audio fingerprints from Deezer previews; mood prediction for songs without measured values, evaluated on held-out songs; a public dataset from open sources, and training code kept separate for GitHub and Kaggle ([ADR 0010](adr/0010-dataset-sources.md)) | In progress |
+
+Open items in phase 1:
+
+- Hand check round 2: 100 guessed songs in `review.csv`, not yet scored.
+- A fixed evaluation set for `ask` (planned in the [model card](ai/ask-model-card.md#evaluation)).
+- Renaming a recipe's `name` does not rename an existing playlist.
+- A genre that falls below `min_songs` leaves its old playlist un-updated.
+
+## Phase 2: other listeners
+
+| Step | Scope | Status |
+|---|---|---|
+| 7. Website | Visitors sort their own libraries. Needs per-user storage, background jobs, and either a visitor-supplied Spotify app ID or Spotify's Business tier | Design |
