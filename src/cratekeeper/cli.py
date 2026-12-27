@@ -101,7 +101,7 @@ def sync_command() -> None:
 
 @app.command(name="import-history")
 def import_history(path: Path) -> None:
-    """Import Spotify's "Extended streaming history" export (zip, folder or file)."""
+    """Import a Spotify export: account data or extended streaming history (zip, folder or file)."""
     with friendly_errors():
         added = history.import_history(open_db(), path)
     console.print(f"Imported {added} new plays.")

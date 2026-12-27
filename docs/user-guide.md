@@ -13,19 +13,19 @@ On Spotify's [privacy page](https://www.spotify.com/account/privacy/) you can re
 - **Account data** arrives in a few days. It holds the past year of plays, by artist and title, with no skip flag, so plays under 30 seconds count as skips.
 - **Extended streaming history** can take weeks. It holds every play since the account began, with track IDs and skips.
 
-A third source needs no export: Spotify's API lists your last 50 plays. `refresh` and `collect` save them, so play counts keep growing between exports. Spotify keeps only 50, so run `collect` every hour or two (a scheduler can do it; it changes no playlists). These plays count as full plays, since the API gives no duration or skip. When a later export covers the same days, its copy of each play replaces the API's.
-
 Until one arrives, rankings use Spotify's own list of your top songs, which covers about a year. Then point Cratekeeper at the zip or the unzipped folder:
 
 ```bash
-uv run cratekeeper refresh --history "~/Downloads/Spotify Account Data"
+uv run cratekeeper refresh --history ~/Downloads/my_spotify_data.zip
 ```
 
 Only the streaming history files are read; the rest of the export (payments, address, search queries) is ignored. Keep the export outside the repository, or in it under its original name: `.gitignore` covers both.
 
 Nothing is counted twice. Each play is stored once by time, track and duration, so importing the same file again, or a newer download that repeats last year's plays, adds only the new ones. Files already imported byte for byte are skipped without being read. Where the extended history covers the same days as account data, it replaces those plays.
 
-## Keep it up to date
+A third source needs no export: Spotify's API lists your last 50 plays. `refresh` and `collect` save them, so play counts keep growing between exports. Spotify keeps only 50, so on heavy listening days some plays are missed until the next export fills them in. `collect` saves them without touching playlists. These plays count as full plays, since the API gives no duration or skip. When a later export covers the same days, its copy of each play replaces the API's.
+
+## 3. Keep it up to date
 
 After you save new songs, listen for a while, or download a newer export:
 
@@ -42,7 +42,7 @@ It reads only what changed since last time, saves your latest plays from the API
 
 The output starts with what changed, such as `Songs: +4 new, -0 gone` and `Plays: +1,203`. With nothing new it takes a few seconds. `--yes` skips the question, so it can run from a scheduler.
 
-## 3. Commands
+## 4. Commands
 
 | Command | What it does |
 |---|---|
@@ -64,7 +64,7 @@ The output starts with what changed, such as `Songs: +4 new, -0 gone` and `Plays
 
 Run each one as `uv run cratekeeper <command>`.
 
-## 4. Write your own recipe
+## 5. Write your own recipe
 
 Copy [`default.yaml`](../src/cratekeeper/recipes/default.yaml), edit it, then run `preview --recipe my.yaml`.
 
@@ -121,7 +121,7 @@ In a recipe, `genre` also accepts broad family names, a list means any of them, 
       - {field: mood, has: ["Chill", "Focus"]}   # the moods defined in the recipe
 ```
 
-## 5. Where genres and moods come from
+## 6. Where genres and moods come from
 
 | Source | Gives | Sent |
 |---|---|---|
@@ -135,11 +135,11 @@ Only names in MusicBrainz's genre list count, so junk tags are dropped. No AI mo
 
 When nothing tags a song, it borrows genres from your other songs by the same artist, then takes the genre it sounds closest to. A song tagged only "pop" or "rock" gets a specific genre of the same family the same way. A song with no audio data gets the average mood of songs in its genre. `review --filled` samples only these guesses.
 
-## 6. Playlist folders
+## 7. Playlist folders
 
 The app has no way to create Spotify folders. Playlist names share a prefix such as `Top ·`, so you can select them together in the desktop app and drag them into a folder once.
 
-## 7. Problems
+## 8. Problems
 
 - **"The account's request quota is used up":** Spotify limits requests and does not publish the limit. Progress is saved, so run `sync` again after the time shown.
 - **"The library copy is missing or incomplete":** run `sync`. Spotify data older than 30 days is deleted, as its terms don't allow keeping it indefinitely.
