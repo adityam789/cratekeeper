@@ -117,6 +117,15 @@ MIGRATIONS = [
         at REAL NOT NULL
     );
     """,
+    """
+    -- Mood values that ReccoBeats computed from the Deezer preview itself, for songs
+    -- it had no values for. Same columns as features.
+    CREATE TABLE preview_features (
+        isrc TEXT PRIMARY KEY,
+        energy REAL, valence REAL, danceability REAL, acousticness REAL,
+        instrumentalness REAL, speechiness REAL, tempo REAL, loudness REAL
+    );
+    """,
 ]
 
 

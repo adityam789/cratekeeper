@@ -132,6 +132,31 @@ def run(
         db.execute("COMMIT")
         progress("ReccoBeats", min((i + 1) * sources.RB_BATCH, len(rows)), len(rows))
 
+    # Songs ReccoBeats has no values for: it analyses the Deezer preview instead.
+    rows = _due(
+        db,
+        "preview_analysis",
+        now(),
+        songs.replace(
+            "WHERE isrc IS NOT NULL",
+            "WHERE isrc IS NOT NULL AND isrc NOT IN (SELECT isrc FROM features) "
+            "AND isrc NOT IN (SELECT isrc FROM preview_features)",
+        ),
+    )
+    for i, row in enumerate(rows):
+        mp3, _ = sources.deezer_preview(web, row["isrc"])
+        values = sources.analyse_audio(web, mp3) if mp3 else None
+        db.execute("BEGIN")
+        if values is not None:
+            db.execute(
+                "INSERT OR REPLACE INTO preview_features VALUES "
+                f"(?{', ?' * len(sources.FEATURES)})",
+                (row["isrc"], *[values.get(k) for k in sources.FEATURES]),
+            )
+        _mark(db, "preview_analysis", [row["isrc"]], {row["isrc"]} if values else set(), now())
+        db.execute("COMMIT")
+        progress("Preview analysis", i + 1, len(rows))
+
     rows = _due(db, "deezer", now(), songs)
     album_genres: dict[int, list[str]] = {}
     for i, row in enumerate(rows):

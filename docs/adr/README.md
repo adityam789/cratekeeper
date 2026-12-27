@@ -14,5 +14,6 @@ Each record states one decision, why it was made, and what it costs. A new decis
 | [0008](0008-journal-before-write.md) | Journal before every write; only managed playlists | Accepted | 2026-12-19 |
 | [0009](0009-local-web-app.md) | Browser app on 127.0.0.1 with a per-run token | Accepted | 2026-12-23 |
 | [0010](0010-dataset-sources.md) | Public dataset from open sources only | Accepted | 2026-12-27 |
+| [0011](0011-audio-fingerprints.md) | Fill mood gaps by analysing previews, not with a fingerprint model | Accepted | 2026-12-27 |
 
 Template: copy any record and keep the four sections (Context, Decision, Consequences, Alternatives considered).

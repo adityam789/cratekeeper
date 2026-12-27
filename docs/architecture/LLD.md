@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | Matches `main` as of 2026-12-27 (schema version 4) |
+| Status | Matches `main` as of 2026-12-27 (schema version 6) |
 | Related | [HLD](HLD.md), [decision records](../adr/README.md) |
 
-Contents: [1 Modules](#1-modules) · [2 Configuration and files](#2-configuration-and-files) · [3 Schema](#3-schema) · [4 Spotify client](#4-spotify-client) · [5 Sync](#5-sync) · [6 History](#6-history) · [7 Refresh](#7-refresh) · [8 Song identity](#8-song-identity) · [9 Enrichment](#9-enrichment) · [10 Genre scoring](#10-genre-scoring) · [11 Moods](#11-moods) · [12 Ranking](#12-ranking) · [13 Recipes](#13-recipes) · [14 Planner and executor](#14-planner-and-executor) · [15 Requests](#15-requests) · [16 Browser app](#16-browser-app) · [17 Errors](#17-errors) · [18 Testing](#18-testing)
+Contents: [1 Modules](#1-modules) · [2 Configuration and files](#2-configuration-and-files) · [3 Schema](#3-schema) · [4 Spotify client](#4-spotify-client) · [5 Sync](#5-sync) · [6 History](#6-history) · [7 Refresh](#7-refresh) · [8 Song identity](#8-song-identity) · [9 Enrichment](#9-enrichment) · [10 Genre scoring](#10-genre-scoring) · [11 Moods](#11-moods) · [12 Ranking](#12-ranking) · [13 Recipes](#13-recipes) · [14 Planner and executor](#14-planner-and-executor) · [15 Requests](#15-requests) · [16 Browser app](#16-browser-app) · [17 Errors](#17-errors) · [18 Testing](#18-testing) · [19 Audio](#19-audio)
 
 ## 1. Modules
 
@@ -25,6 +25,8 @@ Contents: [1 Modules](#1-modules) · [2 Configuration and files](#2-configuratio
 | `enrich/pipeline.py` | Which songs each source still needs | `run(db, web, use_wikipedia)` |
 | `enrich/vocab.py` | Genre list, families, display names | `canonical`, `family`, `display` |
 | `tags.py` | Genre choice and gap filling | `load(db) -> Tags` |
+| `audio/fingerprint.py` | Preview decoding (ffmpeg) and CLAP embedding; needs the `dataset` extra | `decode`, `Embedder.embed` |
+| `dataset/open.py` | Builds and exports the open dataset | `build`, `export` |
 | `recipe.py` | Recipe models and playlist selection | `load`, `build`, `load_requests`, `with_requests` |
 | `ask.py` | Sentence to rule through Ollama | `ask`, `to_rule`, `loosen`, `describe` |
 | `planner.py` | Wanted vs Spotify, read-only | `plan(db, api, wanted, force)` |
@@ -52,7 +54,7 @@ OAuth scopes: `user-library-read`, `user-library-modify` (undo removes a created
 
 ## 3. Schema
 
-SQLite with `PRAGMA user_version` = 4. `db.connect` runs each pending migration in its own transaction, then calls `expire`.
+SQLite with `PRAGMA user_version` = 6. `db.connect` runs each pending migration in its own transaction, then calls `expire`.
 
 | Table | Columns (key columns in bold) | Notes |
 |---|---|---|
@@ -67,6 +69,8 @@ SQLite with `PRAGMA user_version` = 4. `db.connect` runs each pending migration 
 | `recordings` | **isrc**, **mbid**, artist_mbid | MusicBrainz matches |
 | `genre_tags` | **isrc**, **genre**, **level**, votes | `level` is recording, release_group, artist, deezer, wiki_song or wiki_artist |
 | `features` | **isrc**, energy, valence, danceability, acousticness, instrumentalness, speechiness, tempo, loudness | ReccoBeats values |
+| `audio` | **isrc**, model, embedding (float32 BLOB), bpm, at | CLAP fingerprints from an earlier run; no longer written |
+| `preview_features` | **isrc**, the eight feature columns | Values ReccoBeats computed from the Deezer preview, for songs with no catalogue values |
 | `meta` | **key**, value (JSON) | `history_path` (a list), `last_refresh`, `history_file:<sha256>` |
 
 `expire(now)` deletes tracks whose `fetched_at` is older than 30 days, plus top-list and journal rows of the same age. If any tracks were stale it clears `sync_state`, so the next sync is a full one.
@@ -173,7 +177,7 @@ Gaps are filled in this order, and each step records its source for `review --fi
 
 1. Same artist: an untagged song takes the genres its artist's other songs use most.
 2. Sound: a song with features takes the genre whose mean features are nearest.
-3. Estimated features: a song with genres but no features takes the mean features of its first genre, else of its family.
+3. Estimated features: a song with genres and no features from the catalogue or its preview takes the mean features of its first genre, else of its family.
 4. Refine: a song with only broad genres gets a specific genre of the same family, from the same artist, else from sound.
 
 Families come from ordered patterns in `vocab.FAMILIES`. The first match wins, so "pop rap" is Hip-Hop and "bass house" is House.
@@ -294,3 +298,22 @@ Errors return `{"error": "<Type>: <message>"}` with status 400 unless the table 
 | CLI and web | `test_cli.py`, `test_web.py` | Full journeys, refresh, token and Host checks, single-use plans |
 
 `fake_spotify.user_edit` gives a playlist a new snapshot, as Spotify does when the user edits it in the app.
+
+## 19. Audio
+
+Two uses of Deezer previews, decided in [ADR 0011](../adr/0011-audio-fingerprints.md):
+
+| Use | Where | Needs |
+|---|---|---|
+| Preview analysis: mood values for songs with none | `enrich/pipeline.run`, after the ReccoBeats step | Nothing extra |
+| CLAP fingerprints for the open dataset | `dataset/open.py` | `uv sync --extra dataset`, ffmpeg |
+
+Preview analysis, per ISRC with no `features` row and no `preview_features` row, due under source `preview_analysis`:
+
+1. `sources.deezer_preview`: `GET api.deezer.com/track/isrc:<isrc>`, then the `preview` MP3 from `*.dzcdn.net` (0.15 s between requests; a 403 for an expired link counts as missing).
+2. `sources.analyse_audio`: `POST api.reccobeats.com/v1/analysis/audio-features` as multipart form data, field `audioFile`. 400 and 415 count as missing.
+3. Store the eight `FEATURES` columns in `preview_features` and the `lookups` row, in one transaction.
+
+`tags.load` uses catalogue values first and preview values only where there are none, and records `analysed[isrc]`. `Song.mood_source` is `measured`, `preview` or `genre`.
+
+The `audio` table (schema version 5) holds 512-number CLAP vectors from an earlier library run. The app no longer writes it.

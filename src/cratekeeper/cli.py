@@ -316,55 +316,44 @@ def refresh_command(
     console.print(f"Updated {count} playlists. To reverse this: cratekeeper undo")
 
 
-@app.command(name="audio")
-def audio_command(
-    fetch: bool = typer.Option(True, "--fetch/--no-fetch", help="Fingerprint new songs first."),
-) -> None:
-    """Fingerprint songs from Deezer previews, then report how well they predict mood.
+DatasetOut = typer.Option(Path("datasets/open/data"), help="Where to write the files.")
+DatasetCache = typer.Option(Path("datasets/open/cache.db"), help="Resumable lookup cache.")
 
-    Needs: uv sync --extra audio, and ffmpeg. The previews are not kept.
+
+@app.command(name="dataset")
+def dataset_command(
+    size: int = typer.Option(10000, help="How many of ListenBrainz's top recordings to use."),
+    out: Path = DatasetOut,
+    cache: Path = DatasetCache,
+    export_only: bool = typer.Option(False, "--export-only", help="Skip lookups."),
+) -> None:
+    """Build the public dataset from open sources. Uses no Spotify data at all.
+
+    Needs: uv sync --extra dataset, and ffmpeg. Resumes if stopped.
     """
-    from .audio import model as audio_model
-    from .audio import pipeline as audio_pipeline
     from .audio.fingerprint import AudioError, Embedder
+    from .dataset import open as open_data
 
     with friendly_errors():
-        conn = open_db()
-        if fetch:
-            try:
-                with console.status("Fingerprinting") as status:
-                    made = audio_pipeline.run(
-                        conn,
+        try:
+            if export_only:
+                db = open_data.connect(cache)
+            else:
+                with console.status("Building") as status:
+                    db = open_data.build(
+                        cache,
                         Polite(httpx.Client(timeout=60, follow_redirects=True)),
                         Embedder(),
+                        size,
                         lambda label, n, total: status.update(f"{label}: {n} of {total}"),
                     )
-            except AudioError as error:
-                raise NotReady(str(error)) from error
-            console.print(f"New fingerprints: {made}")
-        emb = audio_model.load(conn)
-        if emb is None:
-            raise NotReady("No fingerprints yet. Run: cratekeeper audio")
-        from . import tags
-
-        measured = {row["isrc"]: dict(row) for row in conn.execute("SELECT * FROM features")}
-        report = audio_model.evaluate(emb, measured)
-        found = tags.load(conn)
-    table = Table("Value", "Held-out R²", "Mean error")
-    for name in audio_model.TARGETS:
-        table.add_row(name, f"{report.r2[name]:.2f}", f"{report.mae[name]:.3f}")
+            counts = open_data.export(db, out, size)
+        except AudioError as error:
+            raise NotReady(str(error)) from error
     console.print(
-        f"Fingerprints: {len(emb.isrcs)}. Trained and checked on {report.songs} songs "
-        f"with measured values ({audio_model.FOLDS}-fold cross validation)."
+        f"Wrote {sum(counts.values())} songs to {out}: "
+        + ", ".join(f"{k} {v}" for k, v in counts.items())
     )
-    console.print(table)
-    if report.usable:
-        console.print(
-            f"Used: mood values predicted for {sum(found.predicted.values())} songs, "
-            f"genres for {sum(1 for s in found.genre_source.values() if s == 'audio')}."
-        )
-    else:
-        console.print("[yellow]Not used: predictions are not good enough yet.[/]")
 
 
 @app.command()

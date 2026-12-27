@@ -238,7 +238,7 @@ Plays join to tracks through `song_key`, the normalised artist and title that gr
 |---|---|---|
 | Spotify content | `tracks`, `library_items`, `top_songs`, `sync_state` | Deleted 30 days after the last sync that saw it |
 | The user's own data | `plays`, `managed`, `journal` (30 days), `meta` | Until `disconnect` |
-| Open data, keyed by ISRC | `lookups`, `recordings`, `genre_tags`, `features` | Kept; refreshed after 180 days |
+| Open data, keyed by ISRC | `lookups`, `recordings`, `genre_tags`, `features`, `preview_features`, `audio` | Kept; refreshed after 180 days |
 
 Column definitions are in the [LLD](LLD.md#3-schema).
 
@@ -250,7 +250,7 @@ Column definitions are in the [LLD](LLD.md#3-schema).
 | MusicBrainz | ISRC to recording, genre tags | None | 1.1 s between requests | Song stays untagged until the next run |
 | ListenBrainz | Recording, album and artist tags | None | 0.5 s | Same |
 | ReccoBeats | Energy, valence, tempo and other mood values | None | 0.5 s, 40 IDs per request | Mood estimated from genre |
-| Deezer | Album genres | None | 0.15 s | Fewer genre tags |
+| Deezer | Album genres; 30-second previews | None | 0.15 s | Fewer genre tags; mood estimated from genre |
 | Wikipedia | Infobox genres, only for untagged songs | None | 0.2 s | Song stays untagged |
 | Ollama | `ask` | Local | 120 s timeout | `ask` says how to start Ollama |
 
@@ -315,14 +315,14 @@ Phase 2 lets other people sort their own libraries from a website. Known constra
 - Long jobs (first sync, enrichment) need a background worker instead of a request handler.
 - Open-data rows are keyed by ISRC and can be shared across users, so every user after the first pays less for enrichment.
 
-The phase 2 design will be its own document.
+The phase 2 design is in [phase2.md](phase2.md).
 
 ## 14. Risks
 
 | Risk | Impact | Current answer |
 |---|---|---|
 | Spotify changes its terms or endpoints again | Features break | Thin client layer; fakes make changes cheap to test |
-| ReccoBeats shuts down | No new mood values | Mood estimated from genre; step 6 adds an audio model |
+| ReccoBeats shuts down | No new mood values | Mood estimated from genre. A fingerprint model was measured and was too weak to replace it ([ADR 0011](../adr/0011-audio-fingerprints.md)) |
 | Spotify's terms restrict analysing Spotify content | Compliance | Personal use only, 30-day expiry, full wipe. This reduces the risk but does not remove it |
 | `recently-played` keeps only 50 plays | Gaps between exports on heavy days | Each refresh saves them; later exports replace them |
 | A genre shrinks below `min_songs` | Its old playlist stops updating | Known limit, in the roadmap |

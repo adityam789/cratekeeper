@@ -20,7 +20,8 @@ dependencies = [
 cratekeeper = "cratekeeper.cli:app"
 
 [project.optional-dependencies]
-audio = [
+dataset = [
+    "pyarrow>=17",
     "torch>=2.4",
     "transformers>=4.44",
 ]
@@ -43,3 +44,7 @@ disallow_untyped_defs = true
 files = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*", "torch", "transformers"]
+ignore_missing_imports = true

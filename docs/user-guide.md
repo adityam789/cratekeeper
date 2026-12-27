@@ -55,6 +55,7 @@ The output starts with what changed, such as `Songs: +4 new, -0 gone` and `Plays
 | `requests` | Lists the playlists you asked for; `--forget KEY` stops updating one |
 | `web [--port 8900]` | Opens the browser app: Library, Ask and Playlists tabs. Only this computer can reach it |
 | `refresh [--history PATH] [--yes]` | Catches up after new songs, plays or exports: sync, import, lookups, preview, apply |
+| `dataset [--size N]` | Builds the open dataset (no Spotify data). Needs `uv sync --extra dataset` and ffmpeg. See `datasets/` |
 | `collect` | Saves your last 50 plays from Spotify. One request, no playlist changes; safe to schedule |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |

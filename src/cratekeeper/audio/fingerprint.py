@@ -8,7 +8,7 @@ genres from songs whose values are known.
 
 import shutil
 import subprocess
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -52,6 +52,10 @@ def decode(data: bytes) -> np.ndarray:
     return np.frombuffer(run.stdout, dtype=np.float32)
 
 
+class Embeds(Protocol):
+    def embed(self, samples: np.ndarray) -> np.ndarray: ...
+
+
 class Embedder:
     """Loads the model on first use: about 20 s and 800 MB the first time it downloads."""
 
@@ -68,7 +72,7 @@ class Embedder:
             from transformers import ClapModel, ClapProcessor
         except ImportError as error:
             raise AudioSetupError(
-                "Audio needs the extra packages. Run: uv sync --extra audio"
+                "Audio needs the extra packages. Run: uv sync --extra dataset"
             ) from error
         self._device = "mps" if torch.backends.mps.is_available() else "cpu"
         self._model = ClapModel.from_pretrained(MODEL).to(self._device).eval()

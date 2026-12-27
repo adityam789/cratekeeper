@@ -38,20 +38,31 @@ class Polite:
         self.last: dict[str, float] = {}
 
     def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
-        reply = self._get(url, params, "application/json", (404,))
+        reply = self._send("GET", url, params, None, "application/json", (404,))
         return None if reply is None else reply.json()
 
     def get_bytes(self, url: str) -> bytes | None:
-        reply = self._get(url, None, "*/*", (403, 404))  # 403: an expired preview link
+        reply = self._send("GET", url, None, None, "*/*", (403, 404))  # 403: expired link
         return None if reply is None else reply.content
+
+    def post_file(self, url: str, field: str, name: str, data: bytes) -> Any:
+        """Uploads one file as multipart form data. None if the server rejects the file."""
+        reply = self._send("POST", url, None, {field: (name, data)}, "application/json", (400, 415))
+        return None if reply is None else reply.json()
 
     def _interval(self, host: str) -> float:
         if host in INTERVAL:
             return INTERVAL[host]
         return next((v for s, v in SUFFIX_INTERVAL.items() if host.endswith(s)), 1.0)
 
-    def _get(
-        self, url: str, params: dict[str, Any] | None, accept: str, missing: tuple[int, ...]
+    def _send(
+        self,
+        method: str,
+        url: str,
+        params: dict[str, Any] | None,
+        files: dict[str, tuple[str, bytes]] | None,
+        accept: str,
+        missing: tuple[int, ...],
     ) -> httpx.Response | None:
         host = urlparse(url).hostname or ""
         for attempt in range(RETRIES):
@@ -60,9 +71,11 @@ class Polite:
                 self.sleep(wait)
             self.last[host] = self.clock()
             try:
-                reply = self.http.get(
+                reply = self.http.request(
+                    method,
                     url,
                     params=params,
+                    files=files,
                     headers={"User-Agent": USER_AGENT, "Accept": accept},
                 )
             except httpx.TransportError:

@@ -81,6 +81,25 @@ def deezer_album(web: Polite, isrc: str) -> int | None:
     return album.get("id") if isinstance(album, dict) else None
 
 
+def deezer_preview(web: Polite, isrc: str) -> tuple[bytes | None, float | None]:
+    """The 30-second preview MP3 and Deezer's BPM for the track with this ISRC."""
+    data = web.get_json(f"{DEEZER}/track/isrc:{isrc}") or {}
+    if "error" in data or not data.get("preview"):
+        return None, None
+    return web.get_bytes(data["preview"]), float(data.get("bpm") or 0) or None
+
+
+ANALYSE = "https://api.reccobeats.com/v1/analysis/audio-features"
+
+
+def analyse_audio(web: Polite, mp3: bytes) -> dict[str, float] | None:
+    """Mood values that ReccoBeats computes from the audio itself (at most 30 s used)."""
+    answer = web.post_file(ANALYSE, "audioFile", "preview.mp3", mp3)
+    if not isinstance(answer, dict) or not isinstance(answer.get("energy"), int | float):
+        return None
+    return {k: float(answer[k]) for k in answer if isinstance(answer[k], int | float)}
+
+
 def deezer_genres(web: Polite, album_id: int) -> list[str]:
     data = web.get_json(f"{DEEZER}/album/{album_id}") or {}
     return [g["name"] for g in (data.get("genres") or {}).get("data", []) if "name" in g]

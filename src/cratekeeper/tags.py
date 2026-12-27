@@ -5,7 +5,6 @@ import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from .audio import model as audio_model
 from .enrich import vocab
 
 # How much one vote counts, by where the tag was attached.
@@ -46,8 +45,8 @@ class Tags:
     features: dict[str, dict[str, float]] = field(default_factory=dict)
     # True where features were estimated from the song's genres
     estimated: dict[str, bool] = field(default_factory=dict)
-    # True where features were predicted from the song's audio fingerprint
-    predicted: dict[str, bool] = field(default_factory=dict)
+    # True where ReccoBeats computed the features from the Deezer preview
+    analysed: dict[str, bool] = field(default_factory=dict)
     # How a broad-only song got a specific genre: 'same artist' or 'sound'
     refined: dict[str, str] = field(default_factory=dict)
 
@@ -63,6 +62,11 @@ def load(db: sqlite3.Connection) -> Tags:
         row["isrc"]: {k: row[k] for k in row.keys() if k != "isrc"}
         for row in db.execute("SELECT * FROM features")
     }
+    analysed: dict[str, bool] = {}
+    for row in db.execute("SELECT * FROM preview_features"):
+        if row["isrc"] not in features:
+            features[row["isrc"]] = {k: row[k] for k in row.keys() if k != "isrc"}
+            analysed[row["isrc"]] = True
     source = {isrc: "song" if found & SONG_LEVELS else "artist" for isrc, found in levels.items()}
 
     # Artist tags say what an artist plays, not what this song is. Where a song has
@@ -74,14 +78,13 @@ def load(db: sqlite3.Connection) -> Tags:
             for genre in genre_scores:
                 if genre in centroids:
                     genre_scores[genre] *= math.exp(-2 * _distance(song, centroids[genre]))
-    result = Tags(features=dict(features))
+    result = Tags(features=dict(features), analysed=analysed)
     for isrc, genre_scores in scores.items():
         if top := _top(genre_scores):
             result.genres[isrc] = top
             result.genre_source[isrc] = source[isrc]
 
     _borrow_from_same_artist(db, result)
-    _from_audio(db, result, source)
     _guess_from_sound(result, centroids)
     _estimate_features(result)
     _refine_broad(db, result, centroids)
@@ -126,24 +129,6 @@ def _borrow_from_same_artist(db: sqlite3.Connection, tags: Tags) -> None:
             if isrc not in tags.genres:
                 tags.genres[isrc] = borrowed
                 tags.genre_source[isrc] = "same artist"
-
-
-def _from_audio(db: sqlite3.Connection, tags: Tags, source: dict[str, str]) -> None:
-    """Fingerprints fill what open data left empty: mood values first, then genres."""
-    emb = audio_model.load(db)
-    if emb is None:
-        return
-    measured = dict(tags.features)
-    report = audio_model.evaluate(emb, measured)
-    for isrc, values in audio_model.predict_missing(emb, measured, report).items():
-        tags.features[isrc] = values
-        tags.predicted[isrc] = True
-    confident = {i: g for i, g in tags.genres.items() if source.get(i) == "song"}
-    untagged = [i for i in emb.isrcs if i not in tags.genres]
-    for isrc, genres in audio_model.nearest_genres(emb, confident, untagged, _top).items():
-        if genres:
-            tags.genres[isrc] = genres
-            tags.genre_source[isrc] = "audio"
 
 
 def _guess_from_sound(tags: Tags, centroids: dict[str, Vector]) -> None:
