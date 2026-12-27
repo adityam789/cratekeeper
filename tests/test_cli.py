@@ -87,3 +87,19 @@ def test_refresh_catches_up_and_remembers_the_export(run, spotify, tmp_path, mon
         second.output
     )
     assert "Plays: +1" in second.output
+
+
+def test_refresh_adds_recent_plays_once(run, spotify, monkeypatch):
+    from cratekeeper import cli as cli_module
+
+    monkeypatch.setattr(cli_module.pipeline, "run", lambda *a, **kw: None)
+    spotify.liked = [track(1)]
+    spotify.recent = [{"track": track(1), "played_at": "2026-12-01T10:00:00.000Z"}]
+    assert "Plays: +1" in run("refresh", "--yes").output
+    assert "Plays: +0" in run("refresh", "--yes").output
+
+
+def test_collect_saves_recent_plays_once(run, spotify):
+    spotify.recent = [{"track": track(1), "played_at": "2026-12-01T10:00:00.000Z"}]
+    assert "Saved 1 new plays" in run("collect").output
+    assert "Saved 0 new plays" in run("collect").output

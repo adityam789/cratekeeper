@@ -31,8 +31,8 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#1
 .tour{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:22px 40px;margin-top:20px}.tour p{margin:4px 0 0;font-size:15px}
 </style></head><body>
 <header class="band hero"><div class="in"><div class="t">
-<h1>45 playlists, ranked by your real plays.</h1>
-<p>Your account data export added 21,395 plays from the past year. Top playlists now rank by them, and decades, Fresh, Forgotten favourites and Usually skipped are on Spotify. <code>uv run cratekeeper refresh</code> catches up after new songs or plays, reading only what changed: 3 seconds when nothing did. Run <code>uv run cratekeeper web</code> to browse all 1,402 songs by genre and mood, ask for a playlist, then preview and apply. Also new: <code>cratekeeper ask "sad bollywood from the 90s"</code>. The model on your computer turns the sentence into a rule. It sees only your words, never your songs. You check the rule before it is kept.</p>
+<h1>163,851 plays since 2019 now rank your playlists.</h1>
+<p>Your extended streaming history is in, and it replaced the account data's copy of last year. Top playlists rank by all-time plays, Forgotten favourites has 108 songs, and Usually skipped uses real skips. Between exports, your last 50 plays come from Spotify's API. <code>uv run cratekeeper refresh</code> catches up after new songs or plays, reading only what changed: 3 seconds when nothing did. Run <code>uv run cratekeeper web</code> to browse all 1,402 songs by genre and mood, ask for a playlist, then preview and apply. Also new: <code>cratekeeper ask "sad bollywood from the 90s"</code>. The model on your computer turns the sentence into a rule. It sees only your words, never your songs. You check the rule before it is kept.</p>
 <p><a href="https://github.com/adityam789/cratekeeper">Code on GitHub</a> · Updated 27 December 2026</p></div>
 <svg viewBox="0 0 520 330" role="img" aria-label="A record crate with dividers: the Top and Rediscover dividers are filled, Genre and Mood are outlines still to come">
 <g font-family="Familjen Grotesk,system-ui,sans-serif" font-weight="700" font-size="19">
@@ -46,7 +46,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#1
 
 <section class="band need"><div class="in"><h2>What I need from you</h2><ol>
 <li><b>Listen and tell me what feels off</b>: a song in the wrong mood or genre, or a playlist you would rather not have.</li>
-<li><b>Extended streaming history</b>, if you requested it: when it arrives, run <code>refresh --history</code> on it. It adds older plays and real skips, and replaces the overlapping account data.</li></ol></div></section>
+<li><b>Log in once more</b> (<code>uv run cratekeeper login</code>) so Cratekeeper may read your recent plays.</li></ol></div></section>
 
 <section class="band"><div class="in"><h2>Progress</h2><ul class="steps">
 <li class="done"><span class="tag">Merged</span><div><h3>1. Foundation</h3><p>Package, storage, tests, automatic checks.</p></div></li>
@@ -60,6 +60,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#1
 <li class="done"><span class="tag">Merged</span><div><h3>5b. Web app</h3><p>Library, Ask and Playlists tabs on 127.0.0.1. Each preview can be applied once, within 10 minutes.</p></div></li>
 <li class="done"><span class="tag">Merged</span><div><h3>5c. More playlist ideas</h3><p>Era · 1990s to 2020s, and Fresh · saved in the last 60 days. Created on Spotify.</p></div></li>
 <li class="done"><span class="tag">Merged</span><div><h3>Play history and refresh</h3><p>Both Spotify exports are read. Nothing is counted twice, and refresh skips work already done: known songs, files, lookups and unchanged playlists.</p></div></li>
+<li class="done"><span class="tag">Merged</span><div><h3>Extended history and recent plays</h3><p>All three play sources, each play counted once: extended history, then account data, then the API.</p></div></li>
 <li class="now"><span class="tag">Next</span><div><h3>6. Local audio model</h3><p>Optional, for songs no open database knows.</p></div></li>
 <li><span class="tag">Phase 2</span><div><h3>7. Your website</h3><p>Other people sort their own libraries.</p></div></li></ul></div></section>
 

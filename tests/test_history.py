@@ -125,3 +125,20 @@ def test_unchanged_files_are_not_read_again_and_new_downloads_add_only_new_plays
     path.write_text(json.dumps([basic(1, "2025-01-01 00:00"), basic(1, "2025-02-01 00:00")]))
     assert import_history(conn, path) == 1
     assert conn.execute("SELECT count(*) FROM plays").fetchone()[0] == 2
+
+
+def recent(n, at):
+    return {"track": track(n), "played_at": at}
+
+
+def test_recent_plays_from_the_api_fill_the_gap_after_the_exports(conn, tmp_path):
+    from cratekeeper.history import add_recent
+
+    import_history(conn, export(tmp_path, [play(1, ts=at(1)), play(1, ts=at(10))]))
+    items = [recent(1, "2025-01-20T10:00:00.512Z"), recent(2, "2025-01-05T10:00:00.000Z")]
+    assert add_recent(conn, items) == 1  # Jan 5 is inside the export, so skipped
+    assert add_recent(conn, items) == 0  # the same list again adds nothing
+    # A later export covering Jan 20 replaces the API's copy of that play.
+    import_history(conn, export(tmp_path, [play(1, ts="2025-01-20T10:00:03Z")]))
+    rows = conn.execute("SELECT ts, track_id FROM plays ORDER BY ts").fetchall()
+    assert [r["track_id"] for r in rows] == ["t1", "t1", "t1"]

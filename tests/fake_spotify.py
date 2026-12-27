@@ -28,6 +28,7 @@ class FakeSpotify:
     def __init__(self):
         self.liked = []
         self.top = []
+        self.recent = []  # {track, played_at}, newest first
         self.playlists = {}  # id -> {name, owner, items (tracks), snapshot_id, listed}
         self.failures = []  # responses to return first, in order
         self.fail_when = None  # (method, path, how many to let through, response)
@@ -76,6 +77,8 @@ class FakeSpotify:
             return self.paged(
                 q, [{"added_at": "2024-01-01T00:00:00Z", "track": t} for t in self.liked]
             )
+        if path == "/me/player/recently-played":
+            return httpx.Response(200, json={"items": self.recent[:50]})
         if path == "/me/top/tracks":
             return self.paged(q, self.top)
         if path == "/me/playlists" and method == "GET":

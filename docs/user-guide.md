@@ -13,6 +13,8 @@ On Spotify's [privacy page](https://www.spotify.com/account/privacy/) you can re
 - **Account data** arrives in a few days. It holds the past year of plays, by artist and title, with no skip flag, so plays under 30 seconds count as skips.
 - **Extended streaming history** can take weeks. It holds every play since the account began, with track IDs and skips.
 
+A third source needs no export: Spotify's API lists your last 50 plays. `refresh` and `collect` save them, so play counts keep growing between exports. Spotify keeps only 50, so run `collect` every hour or two (a scheduler can do it; it changes no playlists). These plays count as full plays, since the API gives no duration or skip. When a later export covers the same days, its copy of each play replaces the API's.
+
 Until one arrives, rankings use Spotify's own list of your top songs, which covers about a year. Then point Cratekeeper at the zip or the unzipped folder:
 
 ```bash
@@ -31,7 +33,7 @@ After you save new songs, listen for a while, or download a newer export:
 uv run cratekeeper refresh
 ```
 
-It reads only what changed since last time and remembers the export folder, then shows the preview and asks before writing:
+It reads only what changed since last time, saves your latest plays from the API, and re-reads every export you have given it (unchanged files are skipped by hash), then shows the preview and asks before writing:
 
 1. New liked songs only, unless something was unliked; changed playlists only.
 2. New plays from the export.
@@ -53,6 +55,7 @@ The output starts with what changed, such as `Songs: +4 new, -0 gone` and `Plays
 | `requests` | Lists the playlists you asked for; `--forget KEY` stops updating one |
 | `web [--port 8900]` | Opens the browser app: Library, Ask and Playlists tabs. Only this computer can reach it |
 | `refresh [--history PATH] [--yes]` | Catches up after new songs, plays or exports: sync, import, lookups, preview, apply |
+| `collect` | Saves your last 50 plays from Spotify. One request, no playlist changes; safe to schedule |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |
 | `apply` | Shows the same preview, asks, then writes |

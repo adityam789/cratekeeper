@@ -23,6 +23,7 @@ SCOPES = " ".join(
         "user-library-read",
         "user-library-modify",  # undo removes a playlist the app created
         "user-top-read",
+        "user-read-recently-played",  # plays between history exports
         "playlist-read-private",
         "playlist-modify-private",
         "playlist-modify-public",

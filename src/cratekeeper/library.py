@@ -97,7 +97,7 @@ def _add_history(
         {"play": PLAY_MS},
     ):
         # The track ID is exact; the name only helps when another release was played.
-        key = key_of_track.get(row["track_id"], row["song_key"])
+        key = key_of_track.get(row["track_id"].removeprefix("@"), row["song_key"])
         song = songs.get(key)
         if song is None:
             continue

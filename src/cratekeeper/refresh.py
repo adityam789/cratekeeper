@@ -71,10 +71,13 @@ def compare(db: sqlite3.Connection, before: State, now: float | None = None) -> 
     )
 
 
-def history_path(db: sqlite3.Connection, given: Path | None) -> Path | None:
-    """The export to read: the one given (then remembered), else the remembered one."""
+def history_paths(db: sqlite3.Connection, given: Path | None) -> list[Path]:
+    """Every export given so far, oldest first. A new one is added to the list."""
+    saved = get(db, HISTORY) or []
+    if isinstance(saved, str):  # stored as one path before several were allowed
+        saved = [saved]
     if given is not None:
-        put(db, HISTORY, str(given.expanduser().resolve()))
-        return given
-    saved = get(db, HISTORY)
-    return Path(saved) if saved else None
+        path = str(given.expanduser().resolve())
+        saved = [p for p in saved if p != path] + [path]
+        put(db, HISTORY, saved)
+    return [Path(p) for p in saved]

@@ -22,6 +22,10 @@ class QuotaExceeded(SpotifyError):
     """The account's request quota is used up. Retrying now cannot help."""
 
 
+class NotAllowed(SpotifyError):
+    """403: usually the login predates a permission this feature needs."""
+
+
 class Spotify:
     def __init__(
         self, auth: Auth, http: httpx.Client, sleep: Callable[[float], None] = time.sleep
@@ -61,6 +65,8 @@ class Spotify:
                     )
             elif reply.status_code >= 500 and method == "GET":
                 wait = 2 ** (attempt + 1)
+            if reply.status_code == 403:
+                raise NotAllowed(f"{method} {path} is not allowed: {reply.text[:200]}")
             if wait is None or attempt >= MAX_RETRIES:
                 raise SpotifyError(
                     f"{method} {path} failed: {reply.status_code} {reply.text[:200]}"
@@ -101,6 +107,13 @@ class Spotify:
 
     def my_playlists(self) -> list[dict]:
         return [p for page in self.pages("/me/playlists", 50) for p in page["items"] if p]
+
+    def recently_played(self) -> list[dict]:
+        """The last 50 plays, newest first. Spotify keeps no more than that here."""
+        items: list[dict] = self.request("GET", "/me/player/recently-played", params={"limit": 50})[
+            "items"
+        ]
+        return items
 
     def playlist_uris(self, playlist_id: str) -> list[str]:
         rows = [r for p in self.pages(f"/playlists/{playlist_id}/items", 100) for r in p["items"]]
