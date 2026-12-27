@@ -13,6 +13,7 @@ jobs:
         # requests check on Linux only; macOS runs after a merge to main.
         os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest","macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 5  # the whole job takes under a minute
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
