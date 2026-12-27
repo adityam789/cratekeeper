@@ -37,12 +37,15 @@ def apply(
             playlist_id = api.create_playlist(change.wanted.name, DESCRIPTION)
             db.execute("BEGIN")
             db.execute("UPDATE journal SET playlist_id = ? WHERE id = ?", (playlist_id, entry))
-            db.execute("INSERT OR REPLACE INTO managed VALUES (?, ?, '[]')", (key, playlist_id))
+            db.execute(
+                "INSERT OR REPLACE INTO managed (key, playlist_id, last_uris) VALUES (?, ?, '[]')",
+                (key, playlist_id),
+            )
             db.execute("COMMIT")
         # Recorded before writing: if the write stops half way, the next preview
         # shows the playlist as edited rather than silently trusting it.
         _remember(db, key, change.uris)
-        api.replace_items(playlist_id, change.uris)
+        _remember_snapshot(db, key, api.replace_items(playlist_id, change.uris))
         db.execute("UPDATE journal SET status = 'done' WHERE id = ?", (entry,))
         count += 1
         note(f"{change.wanted.name}: {len(change.uris)} songs")
@@ -71,7 +74,7 @@ def undo(db: sqlite3.Connection, api: Spotify, note: Note = lambda _: None) -> i
         else:
             before = json.loads(row["before_uris"])
             _remember(db, row["key"], before)
-            api.replace_items(row["playlist_id"], before)
+            _remember_snapshot(db, row["key"], api.replace_items(row["playlist_id"], before))
             note(f"{row['key']}: restored {len(before)} songs")
         db.execute("UPDATE journal SET status = 'undone' WHERE id = ?", (row["id"],))
     return len(rows)
@@ -85,4 +88,11 @@ def _edited_since(db: sqlite3.Connection, api: Spotify, playlist_id: str) -> boo
 
 
 def _remember(db: sqlite3.Connection, key: str, uris: list[str]) -> None:
-    db.execute("UPDATE managed SET last_uris = ? WHERE key = ?", (json.dumps(uris), key))
+    # The old snapshot no longer vouches for the new contents until the write succeeds.
+    db.execute(
+        "UPDATE managed SET last_uris = ?, snapshot = NULL WHERE key = ?", (json.dumps(uris), key)
+    )
+
+
+def _remember_snapshot(db: sqlite3.Connection, key: str, snapshot: str | None) -> None:
+    db.execute("UPDATE managed SET snapshot = ? WHERE key = ?", (snapshot, key))

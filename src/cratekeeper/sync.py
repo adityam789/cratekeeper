@@ -12,6 +12,7 @@ from .spotify.client import Spotify
 LIKED = "liked"
 # Re-read unchanged playlists before their rows reach the expiry window.
 REFRESH_AFTER_DAYS = MAX_AGE_DAYS - 7
+TOP_SONGS_EVERY_DAYS = 7
 Progress = Callable[[str, int, int], None]
 
 
@@ -49,7 +50,8 @@ def sync(db: sqlite3.Connection, api: Spotify, progress: Progress = lambda *_: N
             p.get("snapshot_id"),
             progress,
         )
-    _sync_top_songs(db, api)
+    if _top_songs_due(db):
+        _sync_top_songs(db, api)
     db.execute("DELETE FROM tracks WHERE id NOT IN (SELECT track_id FROM library_items)")
 
 
@@ -80,6 +82,8 @@ def _sync_source(
     if state["completed_at"]:
         fresh = state["completed_at"] > time.time() - REFRESH_AFTER_DAYS * DAY
         if snapshot and snapshot == state["snapshot"] and fresh:
+            return
+        if source == LIKED and fresh and _catch_up_liked(db, api, path, limit, state, progress):
             return
         run_id, offset, expected = uuid.uuid4().hex, 0, None
     elif offset and snapshot != state["snapshot"]:
@@ -113,6 +117,54 @@ def _sync_source(
             return
 
 
+def _catch_up_liked(
+    db: sqlite3.Connection,
+    api: Spotify,
+    path: str,
+    limit: int,
+    state: sqlite3.Row,
+    progress: Progress,
+) -> bool:
+    """Reads only the newly liked songs, if nothing was unliked. False means read it all.
+
+    Liked Songs come newest first. Reading stops at the first song already stored. If
+    the stored count plus the new songs equals Spotify's total, nothing was removed,
+    so the rest of the copy is still right. The full read still happens every
+    REFRESH_AFTER_DAYS (completed_at only moves on a full read), so rows never expire.
+    """
+    known = {
+        (r["track_id"], r["added_at"])
+        for r in db.execute(
+            "SELECT track_id, added_at FROM library_items WHERE source = ?", (LIKED,)
+        )
+    }
+    fresh_rows: list[dict] = []
+    offset, total = 0, None
+    while True:
+        page = api.page(path, offset, limit)
+        total = page["total"]
+        for row in page["items"]:
+            track = row.get("item") or row.get("track") or {}
+            if (track.get("id"), row.get("added_at")) in known:
+                break
+            fresh_rows.append(row)
+        else:
+            offset += len(page["items"])
+            if page["items"] and page.get("next"):
+                continue
+        break
+    if len(known) + len(fresh_rows) != total:
+        return False
+    now = time.time()
+    db.execute("BEGIN")
+    for row in fresh_rows:
+        _save(db, LIKED, state["run_id"], row, now)
+    db.execute("UPDATE sync_state SET total = ? WHERE source = ?", (total, LIKED))
+    db.execute("COMMIT")
+    progress("Liked Songs", total, total)
+    return True
+
+
 def _save(db: sqlite3.Connection, source: str, run_id: str, row: dict, now: float) -> None:
     track = row.get("item") or row.get("track")
     # Podcasts, local files and songs Spotify has withdrawn cannot be sorted.
@@ -141,6 +193,14 @@ def _save(db: sqlite3.Connection, source: str, run_id: str, row: dict, now: floa
         "DO UPDATE SET added_at = excluded.added_at, run_id = excluded.run_id",
         (source, track["id"], row.get("added_at"), run_id),
     )
+
+
+def _top_songs_due(db: sqlite3.Connection) -> bool:
+    """Spotify's ranking is only used until play history arrives, and changes slowly."""
+    if db.execute("SELECT EXISTS (SELECT 1 FROM plays)").fetchone()[0]:
+        return False
+    newest = db.execute("SELECT max(fetched_at) FROM top_songs").fetchone()[0]
+    return newest is None or newest < time.time() - TOP_SONGS_EVERY_DAYS * DAY
 
 
 def _sync_top_songs(db: sqlite3.Connection, api: Spotify) -> None:

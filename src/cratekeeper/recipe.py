@@ -129,6 +129,15 @@ class Genres(Strict):
     max_playlists: int = Field(default=20, gt=0, le=100)
 
 
+class Decades(Strict):
+    """One playlist per decade of release that has enough songs."""
+
+    kind: Literal["decades"]
+    key: Key
+    name: str = Field(default="Era · {decade}", pattern=r"\{decade\}")
+    min_songs: int = Field(default=25, gt=0)
+
+
 SCALE = {"tempo": 60.0}  # how far counts as "1" when measuring a near miss
 
 
@@ -161,7 +170,7 @@ class Moods(Strict):
 class Recipe(Strict):
     version: Literal[1]
     name: str
-    playlists: list[Annotated[Top | Filter | Genres | Moods, Field(discriminator="kind")]]
+    playlists: list[Annotated[Top | Filter | Genres | Moods | Decades, Field(discriminator="kind")]]
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -232,6 +241,8 @@ def build(recipe: Recipe, songs: list[Song], has_history: bool) -> list[Wanted]:
             wanted += _genres(item, songs)
         elif isinstance(item, Moods):
             wanted += _moods(item, songs)
+        elif isinstance(item, Decades):
+            wanted += _decades(item, songs)
         elif has_history or not item.needs_history:
             wanted.append(Wanted(item.key, item.name, _select(item, songs)))
     return wanted
@@ -284,6 +295,26 @@ def _moods(item: Moods, songs: list[Song]) -> list[Wanted]:
         name = item.name.replace("{mood}", mood)
         wanted.append(Wanted(f"{item.key}-{slug}", name, ordered[: item.limit]))
     return wanted
+
+
+def _by_rank(songs: list[Song]) -> list[Song]:
+    return sorted(songs, key=lambda s: (s.top_rank is None, s.top_rank or 0, s.key))
+
+
+def _decades(item: Decades, songs: list[Song]) -> list[Wanted]:
+    groups: dict[int, list[Song]] = {}
+    for song in songs:
+        if song.release_year:
+            groups.setdefault(song.release_year // 10 * 10, []).append(song)
+    return [
+        Wanted(
+            f"{item.key}:{decade}s",
+            item.name.replace("{decade}", f"{decade}s"),
+            _by_rank(groups[decade])[:SPOTIFY_LIMIT],
+        )
+        for decade in sorted(groups)
+        if len(groups[decade]) >= item.min_songs
+    ]
 
 
 def _select(item: Filter, songs: list[Song]) -> list[Song]:

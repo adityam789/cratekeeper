@@ -185,6 +185,7 @@ def create_app(deps: Deps, port: int) -> FastAPI:
                 {
                     "name": c.wanted.name,
                     "action": str(c.action),
+                    "label": c.label,
                     "songs": len(c.uris),
                     "added": c.added,
                     "removed": c.removed,

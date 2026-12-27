@@ -192,7 +192,7 @@ $("preview").onclick = () => busy($("preview"), async () => {
     const todo = p.changes.filter(c => ACTIVE.has(c.action));
     const rows = [...todo, ...p.changes.filter(c => !ACTIVE.has(c.action))];
     $("plan").innerHTML = `<div class="wrap"><table><thead><tr><th>Playlist</th><th>Action</th><th>Songs</th><th>Added</th><th>Removed</th></tr></thead><tbody>
-      ${rows.map(c => `<tr><td>${esc(c.name)}</td><td>${ACTIVE.has(c.action) ? `<b>${esc(c.action)}</b>` : esc(c.action)}</td><td class="n">${c.songs}</td><td class="n">+${c.added}</td><td class="n">−${c.removed}</td></tr>`).join("")}</tbody></table></div>
+      ${rows.map(c => `<tr><td>${esc(c.name)}</td><td>${ACTIVE.has(c.action) ? `<b>${esc(c.label)}</b>` : esc(c.label)}</td><td class="n">${c.songs}</td><td class="n">+${c.added}</td><td class="n">−${c.removed}</td></tr>`).join("")}</tbody></table></div>
       <div class="row">${todo.length ? `<button class="go sun" id="apply">Apply ${todo.length} change${todo.length > 1 ? "s" : ""}</button>` : `<span class="note">Nothing to do.</span>`}<span id="applystate" class="note"></span></div>`;
     if (!todo.length) return;
     $("apply").onclick = () => {

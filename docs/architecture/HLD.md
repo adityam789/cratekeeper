@@ -25,7 +25,8 @@ The flow is one-way: read, decide, compare, then write. Only the executor writes
 
 - **Local Python app.** Your data stays on your computer, and no server is needed.
 - **Login without a secret (PKCE).** A public project can't keep a client secret, so it doesn't use one.
-- **Play counts come from the user's export.** The Spotify API has no play counts.
+- **Play counts come from the user's export.** The Spotify API has no play counts. Both export kinds are read, and each play is stored once.
+- **Refresh does only new work.** Liked Songs are read up to the first known song, unchanged playlists are skipped by snapshot, known export files by hash, and looked-up songs by date. A refresh with nothing new takes seconds.
 - **Songs, not track IDs.** One song often has several IDs. Plays are added up across releases, and a playlist holds each song once.
 - **Recipes are data, not code.** Opening someone else's recipe can't run anything. The planned language model will write recipes, so its output gets the same checks.
 - **Open data is keyed by ISRC.** Genre and mood rows aren't Spotify content, so they don't expire with it, and they survive a resync.

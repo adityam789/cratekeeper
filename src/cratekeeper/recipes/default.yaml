@@ -25,6 +25,20 @@ playlists:
     sort: -skip_rate
     limit: 200
 
+  - kind: filter
+    key: fresh
+    name: "Fresh · Saved in the last 60 days"
+    where:
+      - {field: days_since_added, op: "<=", value: 60}
+    sort: days_since_added
+    limit: 300
+
+  # One playlist per decade with at least 25 songs.
+  - kind: decades
+    key: era
+    name: "Era · {decade}"
+    min_songs: 25
+
   # Genre and mood need `cratekeeper enrich`. Until then these stay empty and are skipped.
   - kind: genres
     key: family

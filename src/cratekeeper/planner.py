@@ -29,6 +29,13 @@ class Change:
         return [song.uri for song in self.wanted.songs]
 
     @property
+    def label(self) -> str:
+        """The action, with "reorder" for an update that only changes the order."""
+        if self.action == Action.REPLACE and not self.added and not self.removed:
+            return "reorder"
+        return str(self.action)
+
+    @property
     def added(self) -> int:
         return len(set(self.uris) - set(self.current or []))
 
@@ -42,7 +49,7 @@ def plan(
 ) -> list[Change]:
     """With force, playlists the user edited or deleted are rebuilt instead of left alone."""
     managed = {row["key"]: row for row in db.execute("SELECT * FROM managed")}
-    listed = {p["id"] for p in api.my_playlists()} if managed else set()
+    listed = {p["id"]: p.get("snapshot_id") for p in api.my_playlists()} if managed else {}
     changes = []
     for want in wanted:
         row = managed.get(want.key)
@@ -54,11 +61,19 @@ def plan(
         if playlist_id not in listed:
             changes.append(Change(want, Action.CREATE if force else Action.DELETED))
             continue
-        current = api.playlist_uris(playlist_id)
+        last = json.loads(row["last_uris"])
+        if row["snapshot"] and row["snapshot"] == listed[playlist_id]:
+            current = last  # unchanged since our last write, so no need to read it
+        else:
+            current = api.playlist_uris(playlist_id)
+            if current == last and listed[playlist_id]:
+                db.execute(
+                    "UPDATE managed SET snapshot = ? WHERE key = ?", (listed[playlist_id], want.key)
+                )
         change = Change(want, Action.REPLACE, playlist_id, current)
         if current == change.uris:
             change.action = Action.KEEP
-        elif current != json.loads(row["last_uris"]) and not force:
+        elif current != last and not force:
             change.action = Action.EDITED
         changes.append(change)
     return changes

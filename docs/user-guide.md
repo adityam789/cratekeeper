@@ -8,15 +8,37 @@
 
 ## 2. Request your play history
 
-On Spotify's [privacy page](https://www.spotify.com/account/privacy/), request **Extended streaming history**. It can take weeks to arrive. Until then, rankings use Spotify's own list of your top songs, which covers about a year.
+On Spotify's [privacy page](https://www.spotify.com/account/privacy/) you can request two exports. Either works, and both together is best:
 
-When the zip arrives:
+- **Account data** arrives in a few days. It holds the past year of plays, by artist and title, with no skip flag, so plays under 30 seconds count as skips.
+- **Extended streaming history** can take weeks. It holds every play since the account began, with track IDs and skips.
+
+Until one arrives, rankings use Spotify's own list of your top songs, which covers about a year. Then point Cratekeeper at the zip or the unzipped folder:
 
 ```bash
-uv run cratekeeper import-history ~/Downloads/my_spotify_data.zip
+uv run cratekeeper refresh --history "~/Downloads/Spotify Account Data"
 ```
 
-Importing the same file twice is safe.
+Only the streaming history files are read; the rest of the export (payments, address, search queries) is ignored. Keep the export outside the repository, or in it under its original name: `.gitignore` covers both.
+
+Nothing is counted twice. Each play is stored once by time, track and duration, so importing the same file again, or a newer download that repeats last year's plays, adds only the new ones. Files already imported byte for byte are skipped without being read. Where the extended history covers the same days as account data, it replaces those plays.
+
+## Keep it up to date
+
+After you save new songs, listen for a while, or download a newer export:
+
+```bash
+uv run cratekeeper refresh
+```
+
+It reads only what changed since last time and remembers the export folder, then shows the preview and asks before writing:
+
+1. New liked songs only, unless something was unliked; changed playlists only.
+2. New plays from the export.
+3. Lookups for new songs only.
+4. Playlists still as Cratekeeper left them are not read back from Spotify.
+
+The output starts with what changed, such as `Songs: +4 new, -0 gone` and `Plays: +1,203`. With nothing new it takes a few seconds. `--yes` skips the question, so it can run from a scheduler.
 
 ## 3. Commands
 
@@ -30,6 +52,7 @@ Importing the same file twice is safe.
 | `ask "REQUEST"` | Turns a request in your own words into a playlist rule, shows it and the matching songs, and asks before keeping it. Needs [Ollama](#ask-in-your-own-words) |
 | `requests` | Lists the playlists you asked for; `--forget KEY` stops updating one |
 | `web [--port 8900]` | Opens the browser app: Library, Ask and Playlists tabs. Only this computer can reach it |
+| `refresh [--history PATH] [--yes]` | Catches up after new songs, plays or exports: sync, import, lookups, preview, apply |
 | `status` | Shows what is stored and the next step |
 | `preview` | Shows what would change, and changes nothing |
 | `apply` | Shows the same preview, asks, then writes |
@@ -65,6 +88,8 @@ Genre and mood conditions:
 ```
 
 Mood fields run from 0 to 1: `energy`, `valence` (how happy it sounds), `danceability`, `acousticness`, `instrumentalness`, `speechiness`. `tempo` is in beats per minute. These need `enrich`.
+
+A `decades` entry makes one playlist per decade of release with at least `min_songs` songs.
 
 A `genres` entry makes one playlist per genre with at least `min_songs` songs. A song goes into every genre it has.
 

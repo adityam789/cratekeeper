@@ -94,6 +94,18 @@ MIGRATIONS = [
         instrumentalness REAL, speechiness REAL, tempo REAL, loudness REAL
     );
     """,
+    """
+    -- Small settings: the history folder to re-read, and the last refresh's counts.
+    CREATE TABLE meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL          -- JSON
+    );
+    """,
+    """
+    -- Spotify's version tag for each playlist after our last write. While it is
+    -- unchanged, the playlist still holds last_uris and need not be read again.
+    ALTER TABLE managed ADD COLUMN snapshot TEXT;
+    """,
 ]
 
 

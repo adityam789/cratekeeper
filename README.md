@@ -10,6 +10,7 @@ Sorts your Spotify library into playlists and keeps them up to date. It runs on 
 - Top playlists in bands (1–100, 101–500, 501–1,000 and so on), ranked by your real play counts.
 - Genre playlists, broad (Hip-Hop, House) and detailed (Pop Rap, Progressive House).
 - Mood playlists: Hype, Feel good, Chill, Melancholy, Dark and intense, Late night, Focus, Workout.
+- Decades (Era · 2010s), and songs saved in the last 60 days.
 - Forgotten favourites, and songs you usually skip.
 - Playlists from a plain-English request, such as `ask "sad bollywood from the 90s"`. A model on your computer writes the rule and sees only your words.
 - Your own rules, in a small [recipe](src/cratekeeper/recipes/default.yaml) file you can share.
@@ -32,6 +33,7 @@ uv run cratekeeper sync
 uv run cratekeeper enrich --wikipedia   # genres and moods, a few minutes
 uv run cratekeeper preview        # changes nothing
 uv run cratekeeper apply
+uv run cratekeeper refresh --history "Spotify Account Data"   # later: just refresh
 uv run cratekeeper web           # or do it all in the browser
 ```
 

@@ -36,12 +36,12 @@ def test_whole_journey(run, spotify, tmp_path):
     assert run("apply", input="n\n").exit_code != 0
     assert spotify.playlists == {}
     result = run("apply", "--yes")
-    assert "Updated 2 playlists" in result.output, result.output
+    assert "Updated 3 playlists" in result.output, result.output
     sizes = {p["name"]: len(p["items"]) for p in spotify.playlists.values()}
-    assert sizes == {"Top · 001–100": 100, "Top · 101–500": 30}
+    assert sizes == {"Top · 001–100": 100, "Top · 101–500": 30, "Era · 2020s": 130}
     assert spotify.uris("new0")[0] == "spotify:track:t130"
 
-    assert "Reversed 2" in run("undo").output
+    assert "Reversed 3" in run("undo").output
     assert not any(p["listed"] for p in spotify.playlists.values())
 
 
@@ -56,3 +56,34 @@ def test_env_example_holds_no_values():
     text = (Path(__file__).parents[1] / ".env.example").read_text()
     settings = [line for line in text.splitlines() if line and not line.startswith("#")]
     assert settings == ["SPOTIFY_CLIENT_ID="]
+
+
+def test_refresh_catches_up_and_remembers_the_export(run, spotify, tmp_path, monkeypatch):
+    from cratekeeper import cli as cli_module
+
+    monkeypatch.setattr(cli_module.pipeline, "run", lambda *a, **kw: None)
+    spotify.liked = [track(n) for n in range(1, 4)]
+    folder = tmp_path / "export"
+    folder.mkdir()
+    rows = [
+        {
+            "endTime": "2025-01-05 10:00",
+            "artistName": "Artist",
+            "trackName": "Song 1",
+            "msPlayed": 99_000,
+        }
+    ]
+    (folder / "StreamingHistory_music_0.json").write_text(json.dumps(rows))
+
+    first = run("refresh", "--history", str(folder), "--yes")
+    assert "Songs: +3 new, -0 gone (first refresh)" in first.output, first.output
+    assert "Plays: +1" in first.output and "Updated" in first.output
+
+    spotify.liked.append(track(4))
+    rows.append(dict(rows[0], endTime="2025-01-06 10:00"))
+    (folder / "StreamingHistory_music_0.json").write_text(json.dumps(rows))
+    second = run("refresh", "--yes")  # the export path is remembered
+    assert "Songs: +1 new, -0 gone (since the last refresh 0 days ago)" in second.output, (
+        second.output
+    )
+    assert "Plays: +1" in second.output

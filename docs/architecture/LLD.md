@@ -31,6 +31,20 @@ Each source (Liked Songs or one playlist) has a `sync_state` row with the next o
 - Total or playlist version changed while interrupted: the source starts over, because pages have shifted.
 - Last page: rows from earlier runs are deleted, which removes songs you unsaved.
 - Playlist version unchanged since a complete read: skipped, unless the copy is over 23 days old.
+- Liked Songs, complete and under 23 days old: pages are read newest first until a stored (track, added_at) pair. If stored + new equals Spotify's total, nothing was unliked, so only the new rows are saved. Otherwise it is read in full. `completed_at` moves only on a full read, so rows still refresh before they expire.
+- Spotify's top songs are fetched at most weekly, and not at all once play history exists, because ranking then ignores them.
+
+## History
+
+- Extended rows (`Streaming_History_Audio_*`) keep the track ID. Account data rows (`StreamingHistory_music_*`) get `~<song key>` as track ID, match by name, and count plays under 30 s as skips.
+- The `plays` primary key (ts, track_id, ms_played) makes every re-import idempotent. A file's SHA-256 goes into `meta`; a file seen before is not parsed.
+- Importing extended rows deletes account data rows in the same time range. Account data inside an extended range is not added.
+
+## Refresh
+
+`refresh` = sync, import the remembered export (`meta.history_path`), enrich (only due lookups), then the normal plan and apply. `refresh.State` (song keys, play count) is read before and after to print the change; `meta.last_refresh` holds the previous run's time.
+
+The planner trusts `managed.snapshot`: when Spotify lists the playlist with the snapshot stored after our last write, its contents are `last_uris` and it is not read. A snapshot is cleared before each write and stored after it succeeds. If Spotify reports a different snapshot but the contents still equal `last_uris`, the listed snapshot is stored, so the next run skips it.
 
 ## Same song
 
