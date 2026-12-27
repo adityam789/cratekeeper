@@ -18,3 +18,5 @@ Spotify Account Data*/
 Spotify Extended Streaming History*/
 StreamingHistory*.json
 my_spotify_data*
+datasets/*/data/
+datasets/*/cache.db*

@@ -29,6 +29,7 @@ class Song:
     families: list[str] = field(default_factory=list)  # broad
     genre_source: str | None = None  # see tags.Tags.genre_source
     mood_estimated: bool = False  # features guessed from genre, not measured
+    mood_source: str | None = None  # 'measured', 'preview' or 'genre'
     genre_refined: str | None = None  # how a broad-only song got a specific genre
     moods: list[str] = field(default_factory=list)  # set by recipe.build
     energy: float | None = None
@@ -124,6 +125,14 @@ def _add_tags(db: sqlite3.Connection, songs: dict[str, Song]) -> None:
         song.families = tags.families(song.genres)
         song.genre_source = found.genre_source.get(song.isrc)
         song.mood_estimated = found.estimated.get(song.isrc, False)
+        if song.isrc in found.features:
+            song.mood_source = (
+                "genre"
+                if song.mood_estimated
+                else "preview"
+                if found.analysed.get(song.isrc)
+                else "measured"
+            )
         song.genre_refined = found.refined.get(song.isrc)
         for name, value in found.features.get(song.isrc, {}).items():
             if hasattr(song, name):

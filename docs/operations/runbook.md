@@ -35,6 +35,9 @@ Back up before risky work: `cp ~/.cratekeeper/library.db ~/library-backup.db`.
 | "Ollama is not running" | `ask` needs the local model server | `ollama serve`, and `ollama pull qwen2.5:7b-instruct` once |
 | "<host> is not answering" | An open-data source is down | Run `enrich` or `refresh` later. Finished lookups are kept |
 | An empty playlist named like a Cratekeeper one | The app stopped between creating it and recording its ID | Delete it in Spotify |
+| "Audio needs the extra packages" (`dataset`) | torch, transformers and pyarrow are optional | `uv sync --extra dataset` |
+| "ffmpeg is needed for audio" (`dataset`) | Previews are decoded with ffmpeg | `brew install ffmpeg` |
+| `review` shows mood source `genre` for a song | No catalogue values and no Deezer preview | Nothing to do; the next lookup after 30 days tries again |
 | The browser app says "Reload the page" | The server was restarted, so the page's token is stale | Reload |
 | Play counts look doubled | Should not happen: every source is de-duplicated | Report it with `status` output; see below |
 

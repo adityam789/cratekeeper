@@ -39,11 +39,14 @@ class Tags:
 
     genres: dict[str, list[str]] = field(default_factory=dict)
     # 'song', 'artist' (artist-wide tags), 'same artist' (borrowed from the artist's
-    # other songs) or 'sound' (closest genre by audio features)
+    # other songs), 'audio' (the most similar-sounding tagged songs) or 'sound'
+    # (closest genre by mood values)
     genre_source: dict[str, str] = field(default_factory=dict)
     features: dict[str, dict[str, float]] = field(default_factory=dict)
     # True where features were estimated from the song's genres
     estimated: dict[str, bool] = field(default_factory=dict)
+    # True where ReccoBeats computed the features from the Deezer preview
+    analysed: dict[str, bool] = field(default_factory=dict)
     # How a broad-only song got a specific genre: 'same artist' or 'sound'
     refined: dict[str, str] = field(default_factory=dict)
 
@@ -59,6 +62,11 @@ def load(db: sqlite3.Connection) -> Tags:
         row["isrc"]: {k: row[k] for k in row.keys() if k != "isrc"}
         for row in db.execute("SELECT * FROM features")
     }
+    analysed: dict[str, bool] = {}
+    for row in db.execute("SELECT * FROM preview_features"):
+        if row["isrc"] not in features:
+            features[row["isrc"]] = {k: row[k] for k in row.keys() if k != "isrc"}
+            analysed[row["isrc"]] = True
     source = {isrc: "song" if found & SONG_LEVELS else "artist" for isrc, found in levels.items()}
 
     # Artist tags say what an artist plays, not what this song is. Where a song has
@@ -70,7 +78,7 @@ def load(db: sqlite3.Connection) -> Tags:
             for genre in genre_scores:
                 if genre in centroids:
                     genre_scores[genre] *= math.exp(-2 * _distance(song, centroids[genre]))
-    result = Tags(features=dict(features))
+    result = Tags(features=dict(features), analysed=analysed)
     for isrc, genre_scores in scores.items():
         if top := _top(genre_scores):
             result.genres[isrc] = top

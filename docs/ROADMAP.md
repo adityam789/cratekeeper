@@ -12,7 +12,7 @@ Status as of 2026-12-27. Each item is one or more merged pull requests; see the 
 | 4. Genre and mood | Open-data tagging, gap filling, hand check round 1 (94% genres, 90% labelled moods) | Done (#7, #8), 34 playlists live (#9) |
 | 5. Requests and web app | `ask` with a local model (#10), browser app (#11), decades and Fresh (#12) | Done |
 | History and refresh | Account data, extended history, API recent plays; incremental `refresh` (3 s when nothing changed) | Done (#12, #13) |
-| 6. Audio model and dataset | Audio fingerprints from Deezer previews; mood prediction for songs without measured values, evaluated on held-out songs; a public dataset from open sources, and training code kept separate for GitHub and Kaggle ([ADR 0010](adr/0010-dataset-sources.md)) | In progress |
+| 6. Audio and dataset | Mood values for songs without catalogue values, from ReccoBeats' analysis of the Deezer preview; a fingerprint model was measured and not used ([ADR 0011](adr/0011-audio-fingerprints.md)). Open dataset builder and baselines kept separate for GitHub and Kaggle ([ADR 0010](adr/0010-dataset-sources.md)) | Built; full dataset release pending |
 
 Open items in phase 1:
 
@@ -25,4 +25,4 @@ Open items in phase 1:
 
 | Step | Scope | Status |
 |---|---|---|
-| 7. Website | Visitors sort their own libraries. Needs per-user storage, background jobs, and either a visitor-supplied Spotify app ID or Spotify's Business tier | Design |
+| 7. Website | Visitors sort their own libraries. Needs per-user storage, background jobs, and either a visitor-supplied Spotify app ID or Spotify's Business tier | Design written ([phase2.md](architecture/phase2.md)); Spotify access model open |

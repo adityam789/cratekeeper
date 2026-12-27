@@ -16,6 +16,8 @@ INTERVAL = {
     "en.wikipedia.org": 0.2,
     "api.deezer.com": 0.15,
 }
+# Deezer serves previews from numbered CDN hosts, such as cdnt-preview.dzcdn.net.
+SUFFIX_INTERVAL = {".dzcdn.net": 0.15}
 RETRIES = 6
 
 
@@ -36,22 +38,50 @@ class Polite:
         self.last: dict[str, float] = {}
 
     def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
+        reply = self._send("GET", url, params, None, "application/json", (404,))
+        return None if reply is None else reply.json()
+
+    def get_bytes(self, url: str) -> bytes | None:
+        reply = self._send("GET", url, None, None, "*/*", (403, 404))  # 403: expired link
+        return None if reply is None else reply.content
+
+    def post_file(self, url: str, field: str, name: str, data: bytes) -> Any:
+        """Uploads one file as multipart form data. None if the server rejects the file."""
+        reply = self._send("POST", url, None, {field: (name, data)}, "application/json", (400, 415))
+        return None if reply is None else reply.json()
+
+    def _interval(self, host: str) -> float:
+        if host in INTERVAL:
+            return INTERVAL[host]
+        return next((v for s, v in SUFFIX_INTERVAL.items() if host.endswith(s)), 1.0)
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        params: dict[str, Any] | None,
+        files: dict[str, tuple[str, bytes]] | None,
+        accept: str,
+        missing: tuple[int, ...],
+    ) -> httpx.Response | None:
         host = urlparse(url).hostname or ""
         for attempt in range(RETRIES):
-            wait = self.last.get(host, -1e9) + INTERVAL.get(host, 1.0) - self.clock()
+            wait = self.last.get(host, -1e9) + self._interval(host) - self.clock()
             if wait > 0:
                 self.sleep(wait)
             self.last[host] = self.clock()
             try:
-                reply = self.http.get(
+                reply = self.http.request(
+                    method,
                     url,
                     params=params,
-                    headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                    files=files,
+                    headers={"User-Agent": USER_AGENT, "Accept": accept},
                 )
             except httpx.TransportError:
                 self.sleep(min(5 * 2**attempt, 60))
                 continue
-            if reply.status_code == 404:
+            if reply.status_code in missing:
                 return None
             if reply.status_code in (429, 503) or reply.status_code >= 500:
                 after = reply.headers.get("Retry-After", "")
@@ -59,5 +89,5 @@ class Polite:
                 continue
             if not reply.is_success:
                 raise SourceError(f"{host} answered {reply.status_code}")
-            return reply.json()
+            return reply
         raise SourceError(f"{host} is not answering. Run the command again later; it resumes.")

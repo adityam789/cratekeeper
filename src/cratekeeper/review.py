@@ -36,7 +36,7 @@ def write(
                 s.name, s.artist, ", ".join(s.genres), ", ".join(s.families),
                 f"{s.genre_source or 'none'}{' + ' + s.genre_refined if s.genre_refined else ''}",
                 ", ".join(moods.get(s.key, [])) or "none",
-                "estimated" if s.mood_estimated else "measured" if s.energy is not None else "none",
+                s.mood_source or "none",
                 "", "", "",
             ])  # fmt: skip
     return len(sample)

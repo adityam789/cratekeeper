@@ -15,6 +15,7 @@ class FakeWeb:
         self.rb = {}  # track id -> features
         self.wiki = {}  # page title -> wikitext
         self.deezer = {}  # isrc -> album genre names
+        self.previews = {}  # isrc -> values ReccoBeats computes from the preview
         self.calls = []
         self.fail = []
 
@@ -38,6 +39,11 @@ class FakeWeb:
                 for m in mbids if (levels := self.lb.get(m))
             }  # fmt: skip
             return httpx.Response(200, json=body)
+        if host == "api.reccobeats.com" and request.method == "POST":
+            isrc = request.content.split(b"preview-of-")[1][:2].decode()
+            return httpx.Response(200, json=self.previews[isrc] | {"liveness": 0.1})
+        if host.endswith("dzcdn.net"):
+            return httpx.Response(200, content=b"preview-of-" + request.url.path[1:].encode())
         if host == "api.reccobeats.com":
             rows = [
                 {"href": f"https://open.spotify.com/track/{i}", **self.rb[i]}
@@ -48,8 +54,10 @@ class FakeWeb:
             parts = request.url.path.split("/")
             if parts[1] == "track":
                 isrc = parts[2].removeprefix("isrc:")
-                album = self.deezer.get(isrc)
-                return httpx.Response(200, json={"album": {"id": isrc}} if album else {"error": {}})
+                body = {"album": {"id": isrc}} if self.deezer.get(isrc) else {}
+                if isrc in self.previews:
+                    body["preview"] = f"https://cdnt-preview.dzcdn.net/{isrc}"
+                return httpx.Response(200, json=body or {"error": {}})
             return httpx.Response(
                 200, json={"genres": {"data": [{"name": n} for n in self.deezer[parts[2]]]}}
             )
@@ -220,3 +228,19 @@ def test_broad_only_songs_get_a_specific_genre_of_the_same_family(conn):
     found = tags.load(conn)
     assert found.genres["I7"] == ["synth-pop", "pop"] and found.refined["I7"] == "same artist"
     assert found.genres["I8"] == ["synth-pop", "pop"] and found.refined["I8"] == "sound"
+
+
+def test_songs_without_values_get_them_from_their_preview(conn):
+    web = FakeWeb()
+    add_tracks(conn, (1, "Measured", "A"), (2, "Unknown", "B"), (3, "No preview", "C"))
+    web.rb = {"t1": feats(0.8, 0.7)}
+    web.previews = {"I1": feats(0, 0), "I2": feats(0.3, 0.9)}
+    client = web.client()
+    pipeline.run(conn, client)
+    found = tags.load(conn)
+    assert found.features["I1"]["energy"] == 0.8  # measured values are never replaced
+    assert found.features["I2"]["valence"] == 0.9 and found.analysed == {"I2": True}
+    assert "I3" not in found.features
+    web.calls.clear()
+    pipeline.run(conn, client)
+    assert web.calls == []  # each preview is analysed once; misses retried after 30 days

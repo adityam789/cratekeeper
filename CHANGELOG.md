@@ -4,6 +4,8 @@ Each entry is one merged pull request. Dates are merge dates.
 
 ## 2026-12-27
 
+- #15 Mood values for songs without catalogue values, from ReccoBeats' analysis of the Deezer preview; the CLAP fingerprint model was measured and not used ([ADR 0011](docs/adr/0011-audio-fingerprints.md)). Open dataset builder (`dataset`), datasheet and training baselines. Phase 2 design.
+- #14 Engineering docs: HLD, LLD, ten decision records, AI model card and evaluation, runbook, security policy, changelog.
 - #13 Extended history from several exports; recent plays from the API (`collect`, and inside `refresh`); snapshot stored after apply so the next preview reads nothing back.
 - #12 Decade and recently saved playlists; account data export support; `refresh` with incremental Liked Songs sync, export hashing and playlist snapshot checks; "reorder" label.
 

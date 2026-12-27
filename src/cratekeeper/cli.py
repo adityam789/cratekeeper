@@ -316,6 +316,46 @@ def refresh_command(
     console.print(f"Updated {count} playlists. To reverse this: cratekeeper undo")
 
 
+DatasetOut = typer.Option(Path("datasets/open/data"), help="Where to write the files.")
+DatasetCache = typer.Option(Path("datasets/open/cache.db"), help="Resumable lookup cache.")
+
+
+@app.command(name="dataset")
+def dataset_command(
+    size: int = typer.Option(10000, help="How many of ListenBrainz's top recordings to use."),
+    out: Path = DatasetOut,
+    cache: Path = DatasetCache,
+    export_only: bool = typer.Option(False, "--export-only", help="Skip lookups."),
+) -> None:
+    """Build the public dataset from open sources. Uses no Spotify data at all.
+
+    Needs: uv sync --extra dataset, and ffmpeg. Resumes if stopped.
+    """
+    from .audio.fingerprint import AudioError, Embedder
+    from .dataset import open as open_data
+
+    with friendly_errors():
+        try:
+            if export_only:
+                db = open_data.connect(cache)
+            else:
+                with console.status("Building") as status:
+                    db = open_data.build(
+                        cache,
+                        Polite(httpx.Client(timeout=60, follow_redirects=True)),
+                        Embedder(),
+                        size,
+                        lambda label, n, total: status.update(f"{label}: {n} of {total}"),
+                    )
+            counts = open_data.export(db, out, size)
+        except AudioError as error:
+            raise NotReady(str(error)) from error
+    console.print(
+        f"Wrote {sum(counts.values())} songs to {out}: "
+        + ", ".join(f"{k} {v}" for k, v in counts.items())
+    )
+
+
 @app.command()
 def collect() -> None:
     """Save your latest plays from Spotify (one request, no playlist changes).
